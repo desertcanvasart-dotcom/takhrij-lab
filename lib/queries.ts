@@ -1,0 +1,150 @@
+import { sql } from "./db";
+
+export type Link = {
+  route_id: number; location_id: number | null; position: number;
+  narrator_id: number; slug: string; display_name: string;
+  mention_text: string | null; phrase_from_above: string | null;
+};
+
+export async function getHadiths() {
+  return sql`
+    select h.id, h.title,
+      (select count(*) from routes r where r.hadith_id = h.id)::int as routes,
+      (select count(*) from clusters c where c.hadith_id = h.id)::int as madars,
+      (select count(distinct r.id) from routes r join route_sources rs on rs.route_id = r.id
+         join witnesses w on w.location_id = rs.location_id where r.hadith_id = h.id)::int as with_text
+    from hadiths h order by h.id`;
+}
+
+export async function getHadith(id: number) {
+  const [h] = await sql`select * from hadiths where id = ${id}`;
+  if (!h) return null;
+  const madars = await sql`
+    select c.id, c.slug, c.label, n.display_name as sahabi,
+      (select count(*) from routes r where r.cluster_id = c.id)::int as routes,
+      (select count(distinct r.id) from routes r join route_sources rs on rs.route_id = r.id
+         join witnesses w on w.location_id = rs.location_id where r.cluster_id = c.id)::int as with_text,
+      (select verdict_text from judgments j where j.target_type = 'مخرج' and j.target_id = c.id
+         order by j.created_at desc limit 1) as verdict
+    from clusters c left join narrators n on n.id = c.sahabi_id
+    where c.hadith_id = ${id} order by routes desc`;
+  return { hadith: h, madars };
+}
+
+/** كل ما يلزم صفحة المدار */
+export async function getMadar(cid: number) {
+  const [cluster] = await sql`select c.*, h.title as hadith_title from clusters c join hadiths h on h.id = c.hadith_id where c.id = ${cid}`;
+  if (!cluster) return null;
+
+  const routes = await sql`
+    select r.id, r.slug, r.status, r.kind, r.sahabi_as_named, r.wording, r.note,
+      (select verdict_text from judgments j where j.target_type = 'طريق' and j.target_id = r.id order by created_at desc limit 1) as verdict
+    from routes r where r.cluster_id = ${cid} order by r.slug`;
+  const routeIds = routes.map((r) => r.id as number);
+
+  const links = (await sql`
+    select l.route_id, l.location_id, l.position, l.narrator_id, n.slug, n.display_name, l.mention_text, l.phrase_from_above
+    from route_links l join narrators n on n.id = l.narrator_id
+    where l.route_id = any(${routeIds}) order by l.route_id, l.location_id nulls first, l.position`) as unknown as Link[];
+
+  const sources = await sql`
+    select rs.route_id, lo.id as location_id, lo.cited_as, lo.volume, lo.page, lo.hadith_no, lo.image_ref,
+      w.title as work, w.author, w.author_death, e.label as edition, e.editor, e.publisher, e.year,
+      rs.via_text, vw.title as via_work,
+      exists(select 1 from location_links ll where ll.a = lo.id) as superseded,
+      (select string_agg(o.cited_as, '، ') from location_links ll join locations o on o.id = ll.a where ll.b = lo.id) as khalid_ref,
+      (select json_build_object('raw', wi.raw_text, 'isnad', wi.isnad_text, 'matn', wi.matn_text)
+         from witnesses wi where wi.location_id = lo.id order by wi.id limit 1) as witness
+    from route_sources rs join locations lo on lo.id = rs.location_id join works w on w.id = lo.work_id
+    left join editions e on e.id = lo.edition_id left join works vw on vw.id = rs.via_work_id
+    where rs.route_id = any(${routeIds})
+    order by rs.route_id, (lo.edition_id is null), w.author_death nulls last`;
+
+  const variants = await sql`
+    select v.id, v.place, v.description,
+      coalesce(json_agg(json_build_object('route', r.slug, 'presence', vr.presence, 'value', vr.value) order by r.slug)
+               filter (where r.id is not null), '[]') as readings
+    from variant_points v left join variant_readings vr on vr.variant_point_id = v.id left join routes r on r.id = vr.route_id
+    where v.cluster_id = ${cid} group by v.id order by v.id`;
+
+  const locIds = sources.map((s) => s.location_id as number);
+  const critics = await sql`
+    select distinct on (c.id) c.id, c.critic, c.text_verbatim, c.via, c.reason, c.target_type, c.target_id,
+      w.title as work, w.author, lo.volume, lo.page, lo.hadith_no, lo.image_ref,
+      case when c.target_type = 'طريق' then (select slug from routes where id = c.target_id)
+           when c.target_type = 'راو' then (select display_name from narrators where id = c.target_id) end as target_label
+    from critic_statements c left join locations lo on lo.id = c.location_id left join works w on w.id = lo.work_id
+    where c.location_id is not null and (
+      (c.target_type = 'مخرج' and c.target_id = ${cid})
+      or (c.target_type = 'طريق' and c.target_id = any(${routeIds}))
+      or (c.target_type in ('لفظة','راو','حديث') and c.location_id = any(${locIds})))
+    order by c.id`;
+
+  const qarain = await sql`select * from qarain where cluster_id = ${cid} order by id`;
+  const issues = await sql`
+    select distinct ei.id, ei.kind, ei.evidence, w.title as work, w.author
+    from edition_issues ei join locations lo on lo.id = ei.location_id join works w on w.id = lo.work_id
+    where ei.location_id = any(${locIds}) order by ei.id`;
+
+  const narratorIds = [...new Set(links.map((l) => l.narrator_id))];
+  const pairs = await sql`
+    select s.display_name as student, t.display_name as teacher, p.hearing, p.relation, p.evidence, p.source
+    from pair_facts p join narrators s on s.id = p.student_id join narrators t on t.id = p.teacher_id
+    where p.student_id = any(${narratorIds}) and p.teacher_id = any(${narratorIds})`;
+  const identifications = await sql`
+    select distinct on (l.route_id, i.evidence) r.slug as route, l.mention_text, n.display_name as candidate, i.evidence_kind, i.evidence, i.strength, i.status
+    from identifications i join route_links l on l.id = i.route_link_id join routes r on r.id = l.route_id
+    join narrators n on n.id = i.candidate_id where r.cluster_id = ${cid}`;
+  const [judgment] = await sql`select * from judgments where target_type = 'مخرج' and target_id = ${cid} order by created_at desc limit 1`;
+
+  return { cluster, routes, links, sources, variants, critics, qarain, issues, pairs, identifications, judgment };
+}
+
+/** المدار: أعمق راوٍ مشترك بين أكثر الطرق (دون الصحابي) */
+export function computeMadar(links: Link[], routeIds: number[]) {
+  const unified = links.filter((l) => l.location_id === null);
+  const byRoute = new Map<number, Link[]>();
+  for (const l of unified) byRoute.set(l.route_id, [...(byRoute.get(l.route_id) || []), l]);
+  const count = new Map<number, { n: number; depth: number; name: string }>();
+  for (const id of routeIds) {
+    const chain = (byRoute.get(id) || []).sort((a, b) => a.position - b.position);
+    const seen = new Set<number>();
+    chain.slice(0, -1).forEach((l, i) => {
+      if (seen.has(l.narrator_id)) return; seen.add(l.narrator_id);
+      const depth = i / Math.max(chain.length - 1, 1);
+      const c = count.get(l.narrator_id) || { n: 0, depth: 0, name: l.display_name };
+      count.set(l.narrator_id, { n: c.n + 1, depth: Math.max(c.depth, depth), name: l.display_name });
+    });
+  }
+  let best: { id: number; n: number; depth: number; name: string } | null = null;
+  for (const [id, c] of count) {
+    if (!best || c.n > best.n || (c.n === best.n && c.depth > best.depth)) best = { id, ...c };
+  }
+  return { madar: best, byRoute };
+}
+
+export async function getNarrator(id: number) {
+  const [n] = await sql`select * from narrators where id = ${id}`;
+  if (!n) return null;
+  const names = await sql`select form, kind, source from narrator_names where narrator_id = ${id}`;
+  const statements = await sql`
+    select c.critic, c.text_verbatim, c.via, c.reason, c.is_researcher, w.title as work, lo.hadith_no, lo.page
+    from critic_statements c left join locations lo on lo.id = c.location_id left join works w on w.id = lo.work_id
+    where c.target_type = 'راو' and c.target_id = ${id}`;
+  const mentions = await sql`
+    select distinct l.mention_text, w.title as work, w.author, lo.hadith_no, r.slug as route, r.cluster_id
+    from route_links l join routes r on r.id = l.route_id left join locations lo on lo.id = l.location_id left join works w on w.id = lo.work_id
+    where l.narrator_id = ${id} and l.mention_text is not null order by r.slug`;
+  const appears = await sql`
+    select r.slug, r.cluster_id, c.label as madar from route_links l join routes r on r.id = l.route_id join clusters c on c.id = r.cluster_id
+    where l.narrator_id = ${id} and l.location_id is null order by r.slug`;
+  const pairs = await sql`
+    select s.display_name as student, t.display_name as teacher, p.hearing, p.relation, p.evidence
+    from pair_facts p join narrators s on s.id = p.student_id join narrators t on t.id = p.teacher_id
+    where p.student_id = ${id} or p.teacher_id = ${id}`;
+  return { n, names, statements, mentions, appears, pairs };
+}
+
+export async function getPolicies() {
+  return sql`select * from policies order by (value is null), key`;
+}
