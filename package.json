@@ -9,6 +9,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "lucide-react": "^1.96.0",
     "next": "^16.5.3",
     "postgres": "^3.4.11",
     "react": "^19.3.1",

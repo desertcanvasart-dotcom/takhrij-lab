@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowRight, ArrowLeft, Library, BookOpen, GitBranch } from "lucide-react";
 import { getRecord } from "@/lib/search";
+import { PageTitle, Section } from "../../ui";
 
 export const dynamic = "force-dynamic";
 
@@ -12,18 +14,18 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
   return (
     <div>
       <div className="flex items-center gap-3 text-sm">
-        {prev && <Link href={`/corpus/${prev}`} className="link">→ السابق</Link>}
-        <Link href="/library" className="text-[var(--muted)]">المكتبة</Link>
-        {next && <Link href={`/corpus/${next}`} className="link ms-auto">التالي ←</Link>}
+        {prev && <span className="pill-nav"><Link href={`/corpus/${prev}`}><ArrowRight />السابق</Link></span>}
+        <Link href="/library" className="text-[var(--muted)] inline-flex items-center gap-1"><Library size={14} />المكتبة</Link>
+        {next && <span className="pill-nav ms-auto"><Link href={`/corpus/${next}`}>التالي<ArrowLeft /></Link></span>}
       </div>
-      <h1 className="text-2xl font-bold mt-2">{rec.book} — رقم {rec.hadith_no}</h1>
-      <div className="text-sm text-[var(--muted)]">
-        {rec.author} · {rec.editor ? `تحقيق ${rec.editor} · ` : ""}{rec.publisher ?? ""} {rec.edition_no ? `· ط${rec.edition_no}` : ""}
-        {rec.page ? ` · ${rec.volume ? rec.volume + "/" : ""}${rec.page}` : ""}
+      <div className="mt-4">
+        <PageTitle icon={BookOpen} tone="warn" title={<>{rec.book} — رقم {rec.hadith_no}</>} sub={<>
+          {String(rec.author ?? "").split("،")[0]} · {rec.editor ? `تحقيق ${rec.editor} · ` : ""}{rec.publisher ?? ""} {rec.edition_no ? `· ط${rec.edition_no}` : ""}
+          {rec.page ? <span className="chip chip-warn ms-2">{rec.volume ? rec.volume + "/" : ""}{rec.page}</span> : null}</>} />
       </div>
-      <div className="card mt-4"><p className="nass whitespace-pre-wrap">{rec.raw}</p></div>
+      <div className="card" style={{ background: "#fffdf7" }}><p className="nass whitespace-pre-wrap text-lg">{rec.raw}</p></div>
 
-      <h2 className="sec">الأسانيد كما قطّعتها الأداة</h2>
+      <Section icon={GitBranch} tone="info" title="الأسانيد كما قطّعتها الأداة" count={segs.length} />
       <p className="text-sm text-[var(--muted)] mb-2">تقطيع آلي للمراجعة؛ قد يخطئ في المقرونين والتحويل وحدّ المتن.</p>
       <div className="grid gap-3">
         {segs.map((s) => (

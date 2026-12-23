@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { computeMadar, getMadar, type Link as L } from "@/lib/queries";
+import { Users, Quote, Scale, GitCompare, Route as RouteIcon, Link2, AlertTriangle, Gavel, ArrowRight,
+  FileCheck2, FileX2, BookMarked, ChevronDown, ScrollText } from "lucide-react";
+import { Section, Stat, statusChip } from "../../ui";
 
 export const dynamic = "force-dynamic";
 
@@ -55,35 +58,40 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
 
   return (
     <div>
-      <Link href={`/hadith/${cluster.hadith_id}`} className="text-sm text-[var(--muted)]">← {cluster.hadith_title}</Link>
+      <Link href={`/hadith/${cluster.hadith_id}`} className="text-sm text-[var(--muted)] inline-flex items-center gap-1"><ArrowRight size={14} />{cluster.hadith_title}</Link>
       <h1 className="text-2xl font-bold mt-1">{madar ? `المدار: ${madar.name}` : cluster.label}</h1>
-      <div className="mt-2 flex gap-2 flex-wrap">
-        <span className="chip">{routes.length} طريقًا</span>
-        <span className="chip chip-accent">{withText} لها نص من مصدرها</span>
-        <span className="chip">{sources.length} موضعًا</span>
+      <div className="mt-4 grid gap-3 grid-cols-2 md:grid-cols-4">
+        <Stat icon={RouteIcon} tone="info" value={routes.length} label="طريقًا" />
+        <Stat icon={FileCheck2} value={withText} label="لها نص من مصدرها" />
+        <Stat icon={BookMarked} tone="warn" value={sources.length} label="موضعًا في المصادر" />
+        <Stat icon={Quote} tone="rose" value={critics.length} label="قولًا للأئمة" />
       </div>
 
-      <nav className="mt-4 flex flex-wrap gap-3 text-sm">
-        {[["wujuh", "الرواة عن المدار"], ["critics", "أقوال الأئمة"], ["qarain", "القرائن"], ["variants", "مواضع الاختلاف"], ["routes", "الطرق ونصوصها"], ["ittisal", "الاتصال والتعيين"], ["issues", "مشكلات الطبعات"]].map(([a, t]) => (
-          <a key={a} href={`#${a}`} className="link">{t}</a>
-        ))}
-      </nav>
-
       {judgment && (
-        <div className="card mt-5 border-[var(--accent)]">
-          <div className="text-sm text-[var(--muted)]">حكم الباحث ({judgment.by_whom}) — {judgment.status}</div>
-          <div className="mt-1">{judgment.verdict_text}</div>
+        <div className="card mt-4 card-stripe flex gap-3 items-start" style={{ ["--stripe" as string]: "var(--accent)", background: "linear-gradient(to left, var(--accent-bg), #fff 70%)" }}>
+          <Gavel className="text-[var(--accent)] mt-1 shrink-0" size={20} />
+          <div>
+            <div className="text-sm text-[var(--muted)]">حكم الباحث ({judgment.by_whom}) — <span className="chip chip-accent">{judgment.status}</span></div>
+            <div className="mt-1 font-medium">{judgment.verdict_text}</div>
+          </div>
         </div>
       )}
 
-      <h2 id="wujuh" className="sec">الرواة عن {madar?.name ?? "المدار"}</h2>
+      <nav className="pill-nav mt-5 flex flex-wrap gap-2">
+        {([["wujuh", "الرواة عن المدار", Users], ["critics", "أقوال الأئمة", Quote], ["qarain", "القرائن", Scale], ["variants", "مواضع الاختلاف", GitCompare],
+          ["routes", "الطرق ونصوصها", RouteIcon], ["ittisal", "الاتصال والتعيين", Link2], ["issues", "مشكلات الطبعات", AlertTriangle]] as const).map(([a, t, Icon]) => (
+          <a key={a} href={`#${a}`}><Icon />{t}</a>
+        ))}
+      </nav>
+
+      <Section id="wujuh" icon={Users} tone="info" title={<>الرواة عن {madar?.name ?? "المدار"}</>} count={studentRows.length} />
       <table className="tbl card">
         <thead><tr><th>الراوي عنه</th><th>الوجه</th><th>تسمية الصحابي</th><th>الطرق</th></tr></thead>
         <tbody>
           {studentRows.map((r) => (
             <tr key={r.studentId}>
               <td className="w-44"><Link href={`/narrator/${r.studentId}`} className="font-semibold hover:text-[var(--accent)]">{r.student}</Link></td>
-              <td className="w-28">{[...r.status].map((s) => <span key={s} className={s === "موقوف" ? "chip chip-warn ms-1" : "chip ms-1"}>{s}</span>)}</td>
+              <td className="w-28">{[...r.status].map((s) => <span key={s} className={statusChip(s) + " ms-1"}>{s}</span>)}</td>
               <td className="text-sm w-72">{[...r.naming].join(" · ")}</td>
               <td className="text-sm">{r.routes.map((s) => <a key={s} href={`#${s}`} className="link ms-2">{s}</a>)}</td>
             </tr>
@@ -91,15 +99,15 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         </tbody>
       </table>
 
-      <h2 id="critics" className="sec">أقوال الأئمة</h2>
+      <Section id="critics" icon={Quote} tone="rose" title="أقوال الأئمة" count={critics.length} />
       <div className="grid gap-3">
         {critics.map((c) => (
-          <div key={c.id} className="card">
+          <div key={c.id} className="card card-stripe" style={{ ["--stripe" as string]: "var(--rose)" }}>
             <div className="flex gap-2 items-baseline flex-wrap">
-              <span className="font-semibold">{c.critic}</span>
+              <span className="font-semibold text-[var(--rose)]">{c.critic}</span>
               {c.target_label && <span className="chip">على {c.target_label}</span>}
               {c.via && <span className="chip chip-warn">{c.via}</span>}
-              <span className="ms-auto text-xs text-[var(--muted)]">{c.work} {c.volume ? `${c.volume}/` : ""}{c.page ?? ""} {c.hadith_no ? `رقم ${c.hadith_no}` : ""}</span>
+              <span className="ms-auto text-xs text-[var(--muted)] inline-flex items-center gap-1"><BookMarked size={12} />{c.work} {c.volume ? `${c.volume}/` : ""}{c.page ?? ""} {c.hadith_no ? `رقم ${c.hadith_no}` : ""}</span>
             </div>
             <p className="nass mt-1">«{c.text_verbatim}»</p>
             {c.reason && <p className="text-sm text-[var(--muted)]">{c.reason}</p>}
@@ -107,19 +115,20 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         ))}
       </div>
 
-      <h2 id="qarain" className="sec">قرائن الترجيح</h2>
-      <p className="text-sm text-[var(--muted)] mb-2">تُعرض ولا تُجمع في نتيجة حسابية.</p>
+      <Section id="qarain" icon={Scale} tone="warn" title="قرائن الترجيح" count={qarain.length}>
+        <span className="text-sm font-normal text-[var(--muted)]">تُعرض ولا تُجمع في نتيجة حسابية</span>
+      </Section>
       <table className="tbl card">
         <thead><tr><th>القرينة</th><th>لصالح</th><th>البيان</th><th>المصدر</th></tr></thead>
         <tbody>
           {qarain.map((q) => (
-            <tr key={q.id}><td className="w-32">{q.kind}</td><td className="w-32">{q.favors ? <span className="chip chip-accent">{q.favors}</span> : "—"}</td>
+            <tr key={q.id}><td className="w-32">{q.kind}</td><td className="w-32">{q.favors ? <span className={String(q.favors).startsWith("الوقف") ? "chip chip-warn" : String(q.favors).startsWith("الرفع") ? "chip chip-accent" : "chip"}>{q.favors}</span> : <span className="text-[var(--muted)]">—</span>}</td>
               <td className="text-sm">{q.description}</td><td className="text-xs text-[var(--muted)] w-48">{q.source}</td></tr>
           ))}
         </tbody>
       </table>
 
-      <h2 id="variants" className="sec">مواضع الاختلاف</h2>
+      <Section id="variants" icon={GitCompare} tone="info" title="مواضع الاختلاف" count={variants.length} />
       <div className="grid gap-4">
         {variants.map((v) => (
           <div key={v.id} className="card">
@@ -135,19 +144,20 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         ))}
       </div>
 
-      <h2 id="routes" className="sec">الطرق ونصوصها</h2>
+      <Section id="routes" icon={RouteIcon} title="الطرق ونصوصها" count={routes.length} />
       <div className="grid gap-3">
         {routes.map((r) => {
           const chain = (byRoute.get(r.id) || []).sort((a, b) => a.position - b.position);
           const srcs = srcByRoute.get(r.id) || [];
           const hasText = srcs.some((s) => s.witness);
           return (
-            <details key={r.id} id={r.slug} className="card">
-              <summary className="cursor-pointer">
-                <span className="font-mono text-xs text-[var(--muted)] me-2">{r.slug}</span>
-                <span className={r.status === "موقوف" ? "chip chip-warn me-2" : "chip me-2"}>{r.status}</span>
-                {r.kind !== "مسندة" && <span className="chip me-2">{r.kind}</span>}
-                {hasText ? <span className="chip chip-accent me-2">له نص</span> : <span className="chip chip-warn me-2">بلا نص بعد</span>}
+            <details key={r.id} id={r.slug} className="card card-hover card-stripe group" style={{ ["--stripe" as string]: r.status === "موقوف" ? "var(--warn)" : "var(--accent)" }}>
+              <summary className="cursor-pointer list-none flex flex-wrap items-center gap-2">
+                <ChevronDown size={16} className="text-[var(--muted)] transition-transform group-open:rotate-180" />
+                <span className="font-mono text-xs text-[var(--muted)]">{r.slug}</span>
+                <span className={statusChip(r.status)}>{r.status}</span>
+                {r.kind !== "مسندة" && <span className="chip">{r.kind}</span>}
+                {hasText ? <span className="chip chip-accent"><FileCheck2 />له نص</span> : <span className="chip chip-warn"><FileX2 />بلا نص بعد</span>}
                 <span className="text-sm">{chain.map((l) => l.display_name).join(" ← ")}</span>
               </summary>
               <div className="mt-3 grid gap-3">
@@ -159,8 +169,8 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
                   if (s.witness && !own.some((l) => l.position > 0)) own = [...own, ...chain.filter((l) => l.mention_text)];
                   const w = s.witness as { raw: string; isnad: string; matn: string } | null;
                   return (
-                    <div key={i} className="border-t border-[var(--line)] pt-2">
-                      <div className="text-sm font-semibold">
+                    <div key={i} className="rounded-lg bg-[#fbfaf6] border border-[var(--line)] p-3">
+                      <div className="text-sm font-semibold flex flex-wrap items-center gap-1"><BookMarked size={14} className="text-[var(--warn)]" />
                         {s.author ? `${s.author}، ` : ""}{s.work} {s.volume ? `${s.volume}/` : ""}{s.page ?? ""} {s.hadith_no ? `رقم ${s.hadith_no}` : ""}
                         {s.via_text && <span className="chip ms-2">{s.via_text}{s.via_work ? ` (${s.via_work})` : ""}</span>}
                       </div>
@@ -170,7 +180,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
                       {own.length > 0 && <div className="mt-1"><Chain links={own} /></div>}
                       {w && (
                         <details className="mt-1">
-                          <summary className="text-xs link cursor-pointer">النص كما في المصدر</summary>
+                          <summary className="text-xs link cursor-pointer inline-flex items-center gap-1"><ScrollText size={13} />النص كما في المصدر</summary>
                           <p className="nass whitespace-pre-wrap mt-1">{w.raw}</p>
                         </details>
                       )}
@@ -184,7 +194,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         })}
       </div>
 
-      <h2 id="ittisal" className="sec">الاتصال والتعيين</h2>
+      <Section id="ittisal" icon={Link2} tone="info" title="الاتصال والتعيين" />
       <table className="tbl card">
         <thead><tr><th>الصلة</th><th>السماع</th><th>الدليل</th></tr></thead>
         <tbody>
@@ -200,7 +210,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         </table>
       )}
 
-      <h2 id="issues" className="sec">مشكلات الطبعات</h2>
+      <Section id="issues" icon={AlertTriangle} tone="warn" title="مشكلات الطبعات" count={issues.length} />
       <table className="tbl card">
         <tbody>
           {issues.map((x) => <tr key={x.id}><td className="w-44"><span className="chip chip-warn">{x.kind}</span></td><td className="text-sm">{x.evidence}</td><td className="text-xs text-[var(--muted)] w-40">{x.author}، {x.work}</td></tr>)}

@@ -1,12 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --ink: #1f2328;
+  --ink: #1d2327;
   --muted: #6b7280;
-  --line: #e5e7eb;
-  --paper: #fcfbf8;
-  --accent: #1f5f5b;
-  --warn: #9a5b00;
+  --line: #e7e3da;
+  --paper: #faf8f3;
+  --accent: #1f5f5b;      /* أخضر مزرق: المرفوع والاعتماد */
+  --accent-bg: #eaf3f1;
+  --warn: #8a5a12;        /* عنبري: الموقوف والتنبيه */
+  --warn-bg: #fbf1df;
+  --info: #3b5b8c;        /* أزرق هادئ: الإسناد */
+  --info-bg: #ecf1f8;
+  --rose: #8c3b4f;        /* وردي داكن: أقوال الأئمة */
+  --rose-bg: #f8ecef;
 }
 html { background: var(--paper); color: var(--ink); }
 body {
@@ -14,14 +20,35 @@ body {
   font-size: 15px; line-height: 1.8;
 }
 .nass { font-family: "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif; font-size: 1.12rem; line-height: 2.1; }
-.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.25rem; }
-.chip { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0 .6rem; font-size: .8rem; color: var(--muted); }
-.chip-accent { border-color: var(--accent); color: var(--accent); }
-.chip-warn { border-color: var(--warn); color: var(--warn); }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.25rem; box-shadow: 0 1px 2px rgba(30, 30, 20, .04); }
+a.card, .card-hover { transition: border-color .15s, box-shadow .15s, transform .15s; }
+a.card:hover, .card-hover:hover { border-color: var(--accent); box-shadow: 0 4px 14px rgba(31, 95, 91, .08); }
+.card-stripe { border-inline-start: 4px solid var(--stripe, var(--line)); }
+.chip { display: inline-flex; align-items: center; gap: .3rem; border: 1px solid var(--line); background: #f6f4ee; border-radius: 999px; padding: .05rem .65rem; font-size: .8rem; color: var(--muted); line-height: 1.7; }
+.chip svg { width: 13px; height: 13px; }
+.chip-accent { border-color: #cfe3de; background: var(--accent-bg); color: var(--accent); }
+.chip-warn { border-color: #efdcb7; background: var(--warn-bg); color: var(--warn); }
+.chip-info { border-color: #d3deec; background: var(--info-bg); color: var(--info); }
+.chip-rose { border-color: #eed3da; background: var(--rose-bg); color: var(--rose); }
+.icon-box { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px; background: var(--box-bg, var(--accent-bg)); color: var(--box-fg, var(--accent)); flex-shrink: 0; }
+.icon-box svg { width: 17px; height: 17px; }
+.stat { display: flex; align-items: center; gap: .6rem; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: .55rem .9rem; }
+.stat b { font-size: 1.15rem; }
+.pill-nav a { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .75rem; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: .85rem; color: var(--ink); }
+.pill-nav a:hover { border-color: var(--accent); color: var(--accent); }
+.pill-nav svg { width: 14px; height: 14px; color: var(--accent); }
+.btn { display: inline-flex; align-items: center; gap: .45rem; background: var(--accent); color: #fff; border-radius: 10px; padding: .55rem 1.2rem; font-weight: 600; }
+.btn:hover { background: #184c49; }
+.field { border: 1px solid var(--line); border-radius: 10px; background: #fffefb; }
+.field:focus { outline: 2px solid var(--accent-bg); border-color: var(--accent); }
+.nav-link { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .65rem; border-radius: 8px; }
+.nav-link:hover { background: var(--accent-bg); color: var(--accent); }
+.nav-link svg { width: 16px; height: 16px; }
 table.tbl { display: table; width: 100%; border-collapse: collapse; table-layout: auto; }
 .tbl-wrap { overflow-x: auto; }
 table.tbl th, table.tbl td { border-bottom: 1px solid var(--line); padding: .45rem .6rem; text-align: right; vertical-align: top; }
+table.tbl tbody tr:hover { background: #fcfbf7; }
 table.tbl th { text-align: start; white-space: nowrap; font-weight: 600; color: var(--muted); font-size: .85rem; }
 a.link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-h2.sec { font-size: 1.15rem; font-weight: 700; margin: 2rem 0 .75rem; }
+h2.sec { display: flex; align-items: center; gap: .6rem; font-size: 1.15rem; font-weight: 700; margin: 2.2rem 0 .8rem; scroll-margin-top: 1rem; }
 .phrase { color: var(--muted); font-size: .8rem; }

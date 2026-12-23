@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { GitFork, Route, FileCheck2, FileX2, Gavel, ArrowRight } from "lucide-react";
 import { getHadith } from "@/lib/queries";
+import { Section } from "../../ui";
 
 export const dynamic = "force-dynamic";
 
@@ -11,19 +13,25 @@ export default async function HadithPage({ params }: { params: Promise<{ id: str
   const { hadith, madars } = data;
   return (
     <div>
-      <Link href="/" className="text-sm text-[var(--muted)]">← الأحاديث</Link>
-      <h1 className="text-2xl font-bold mt-1 mb-6">{hadith.title}</h1>
-      <h2 className="sec">المدارات</h2>
+      <Link href="/" className="text-sm text-[var(--muted)] inline-flex items-center gap-1"><ArrowRight size={14} />الأحاديث</Link>
+      <h1 className="nass text-3xl font-bold mt-1">{hadith.title}</h1>
+      <Section icon={GitFork} tone="info" title="المدارات" count={madars.length} />
       <div className="grid gap-4 md:grid-cols-2">
         {madars.map((m) => (
-          <Link key={m.id} href={`/madar/${m.id}`} className="card hover:border-[var(--accent)] block">
-            <div className="font-semibold">{m.sahabi ? `حديث ${m.sahabi}` : m.label}</div>
+          <Link key={m.id} href={`/madar/${m.id}`} className="card block card-stripe"
+            style={{ ["--stripe" as string]: m.with_text > 0 ? "var(--accent)" : "var(--warn)" }}>
+            <div className="font-semibold text-lg">{m.sahabi ? `حديث ${m.sahabi}` : m.label}</div>
             <div className="text-sm text-[var(--muted)]">{m.label}</div>
             <div className="mt-2 flex gap-2 flex-wrap">
-              <span className="chip">{m.routes} طريقًا</span>
-              {m.with_text > 0 ? <span className="chip chip-accent">{m.with_text} لها نص</span> : <span className="chip chip-warn">لا نصوص بعد</span>}
+              <span className="chip"><Route />{m.routes} طريقًا</span>
+              {m.with_text > 0 ? <span className="chip chip-accent"><FileCheck2 />{m.with_text} لها نص</span>
+                : <span className="chip chip-warn"><FileX2 />لا نصوص بعد</span>}
             </div>
-            {m.verdict && <p className="mt-3 text-sm"><span className="text-[var(--muted)]">حكم الباحث: </span>{m.verdict}</p>}
+            {m.verdict && (
+              <p className="mt-3 text-sm flex gap-2 items-start bg-[var(--accent-bg)] rounded-lg p-2">
+                <Gavel size={15} className="mt-1 text-[var(--accent)] shrink-0" /><span>{m.verdict}</span>
+              </p>
+            )}
           </Link>
         ))}
       </div>
