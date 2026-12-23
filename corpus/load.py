@@ -19,16 +19,16 @@ def main(dsn, paths):
                         (uri, m.get("BookTITLE"), m.get("AuthorNAME"), int(died) if died.isdigit() else None,
                          m.get("EdEDITOR"), m.get("EdPUBLISHER"), m.get("EdNUMBER")))
                     book_id = cur.fetchone()[0]
-                cur.execute("""insert into takhrij.corpus_records(book_id,seq,hadith_no,volume,page,raw,norm)
-                    values (%s,%s,%s,%s,%s,%s,%s) returning id""",
-                    (book_id, seq, r["no"], r["vol"], r["page"], r["raw"], r["norm"]))
+                cur.execute("""insert into takhrij.corpus_records(book_id,seq,hadith_no,volume,page,raw)
+                    values (%s,%s,%s,%s,%s,%s) returning id""",
+                    (book_id, seq, r["no"], r["vol"], r["page"], r["raw"]))
                 rid = cur.fetchone()[0]
                 rows = []
                 for i, (s, hint) in enumerate(r["segments"]):
                     chain, matn = chain_and_matn(s, hint)
                     isnad = s[: len(s) - len(matn)] if matn else s
-                    rows.append((rid, i, s, isnad, matn, json.dumps([{"phrase": p, "name": nm} for p, nm in chain], ensure_ascii=False)))
-                cur.executemany("insert into takhrij.corpus_segments(record_id,seq,norm,isnad,matn,chain) values (%s,%s,%s,%s,%s,%s)", rows)
+                    rows.append((rid, i, isnad, matn, json.dumps([{"phrase": p, "name": nm} for p, nm in chain], ensure_ascii=False)))
+                cur.executemany("insert into takhrij.corpus_segments(record_id,seq,isnad,matn,chain) values (%s,%s,%s,%s,%s)", rows)
                 n += 1
             con.commit()
             print(uri, n, "حديثًا")

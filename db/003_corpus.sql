@@ -18,20 +18,16 @@ create table if not exists takhrij.corpus_records (
   hadith_no text,
   volume int,
   page int,
-  raw text not null,
-  norm text not null
+  raw text not null
 );
 create table if not exists takhrij.corpus_segments (
   id serial primary key,
   record_id int not null references takhrij.corpus_records(id) on delete cascade,
   seq int not null,
-  norm text not null,
   isnad text,
   matn text,
   chain jsonb                        -- [{"phrase":"حدثنا","name":"شعبه"}, ...]
 );
 create index if not exists corpus_records_book_no on takhrij.corpus_records(book_id, hadith_no);
-create index if not exists corpus_segments_matn_trgm on takhrij.corpus_segments using gin (matn extensions.gin_trgm_ops);
-create index if not exists corpus_segments_isnad_trgm on takhrij.corpus_segments using gin (isnad extensions.gin_trgm_ops);
 create index if not exists corpus_records_book on takhrij.corpus_records(book_id);
 create index if not exists corpus_segments_record on takhrij.corpus_segments(record_id);
