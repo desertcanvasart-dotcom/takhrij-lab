@@ -13,6 +13,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/" className="font-bold text-[var(--accent)]">مختبر التخريج</Link>
             <nav className="flex gap-5 text-sm text-[var(--muted)]">
               <Link href="/">الأحاديث</Link>
+              <Link href="/search">البحث عن الطرق</Link>
+              <Link href="/library">المكتبة</Link>
               <Link href="/settings">إعدادات المسائل الخلافية</Link>
             </nav>
             <span className="ms-auto text-xs text-[var(--muted)]">نسخة تجريبية — الأداة تعرض والحكم للباحث</span>
