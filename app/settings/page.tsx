@@ -8,7 +8,7 @@ export default async function Settings() {
     <div>
       <h1 className="text-2xl font-bold mb-2">إعدادات المسائل الخلافية</h1>
       <p className="text-[var(--muted)] mb-6">ما دام الإعداد فارغًا تعرض الأداة الأقوال كلها. وإذا قرر المراجع تغيّر الإعداد وحده.</p>
-      <table className="grid card">
+      <table className="tbl card">
         <thead><tr><th>المسألة</th><th>الأقوال</th><th>القرار</th><th>المصدر</th></tr></thead>
         <tbody>
           {policies.map((p) => (

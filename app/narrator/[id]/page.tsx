@@ -17,7 +17,7 @@ export default async function NarratorPage({ params }: { params: Promise<{ id: s
 
       <h2 className="sec">أقوال النقاد فيه</h2>
       {statements.length === 0 ? <p className="text-[var(--muted)]">لا أقوال مسجلة بعد.</p> : (
-        <table className="grid card"><tbody>
+        <table className="tbl card"><tbody>
           {statements.map((s, i) => (
             <tr key={i}><td className="w-40 font-semibold">{s.critic}{s.is_researcher && <span className="chip ms-2">اجتهاد باحث</span>}</td>
               <td><span className="nass">{s.text_verbatim}</span>{s.via && <div className="text-xs text-[var(--muted)]">نقلًا عن: {s.via}</div>}
@@ -34,7 +34,7 @@ export default async function NarratorPage({ params }: { params: Promise<{ id: s
 
       <h2 className="sec">الصلات</h2>
       {pairs.length === 0 ? <p className="text-[var(--muted)]">لم تُبحث بعد.</p> : (
-        <table className="grid card"><tbody>
+        <table className="tbl card"><tbody>
           {pairs.map((p, i) => <tr key={i}><td>{p.student} ← {p.teacher}</td><td><span className="chip chip-accent">السماع: {p.hearing}</span></td><td className="text-sm">{p.evidence}</td></tr>)}
         </tbody></table>)}
 

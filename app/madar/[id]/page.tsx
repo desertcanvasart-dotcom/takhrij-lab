@@ -77,14 +77,14 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       )}
 
       <h2 id="wujuh" className="sec">الرواة عن {madar?.name ?? "المدار"}</h2>
-      <table className="grid card">
+      <table className="tbl card">
         <thead><tr><th>الراوي عنه</th><th>الوجه</th><th>تسمية الصحابي</th><th>الطرق</th></tr></thead>
         <tbody>
           {studentRows.map((r) => (
             <tr key={r.studentId}>
-              <td><Link href={`/narrator/${r.studentId}`} className="font-semibold hover:text-[var(--accent)]">{r.student}</Link></td>
-              <td>{[...r.status].map((s) => <span key={s} className={s === "موقوف" ? "chip chip-warn ms-1" : "chip ms-1"}>{s}</span>)}</td>
-              <td className="text-sm">{[...r.naming].join(" · ")}</td>
+              <td className="w-44"><Link href={`/narrator/${r.studentId}`} className="font-semibold hover:text-[var(--accent)]">{r.student}</Link></td>
+              <td className="w-28">{[...r.status].map((s) => <span key={s} className={s === "موقوف" ? "chip chip-warn ms-1" : "chip ms-1"}>{s}</span>)}</td>
+              <td className="text-sm w-72">{[...r.naming].join(" · ")}</td>
               <td className="text-sm">{r.routes.map((s) => <a key={s} href={`#${s}`} className="link ms-2">{s}</a>)}</td>
             </tr>
           ))}
@@ -109,12 +109,12 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
 
       <h2 id="qarain" className="sec">قرائن الترجيح</h2>
       <p className="text-sm text-[var(--muted)] mb-2">تُعرض ولا تُجمع في نتيجة حسابية.</p>
-      <table className="grid card">
+      <table className="tbl card">
         <thead><tr><th>القرينة</th><th>لصالح</th><th>البيان</th><th>المصدر</th></tr></thead>
         <tbody>
           {qarain.map((q) => (
-            <tr key={q.id}><td className="w-32">{q.kind}</td><td className="w-28">{q.favors ? <span className="chip chip-accent">{q.favors}</span> : "—"}</td>
-              <td className="text-sm">{q.description}</td><td className="text-xs text-[var(--muted)] w-40">{q.source}</td></tr>
+            <tr key={q.id}><td className="w-32">{q.kind}</td><td className="w-32">{q.favors ? <span className="chip chip-accent">{q.favors}</span> : "—"}</td>
+              <td className="text-sm">{q.description}</td><td className="text-xs text-[var(--muted)] w-48">{q.source}</td></tr>
           ))}
         </tbody>
       </table>
@@ -124,7 +124,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         {variants.map((v) => (
           <div key={v.id} className="card">
             <div className="font-semibold">{v.description} <span className="chip ms-2">{v.place}</span></div>
-            <table className="grid mt-2"><tbody>
+            <table className="tbl mt-2"><tbody>
               {(v.readings as { route: string; presence: string; value: string | null }[]).map((r, i) => (
                 <tr key={i}><td className="w-16"><a href={`#${r.route}`} className="link">{r.route}</a></td>
                   <td className="w-44"><span className={presenceChip[r.presence] ?? "chip"}>{r.presence}</span></td>
@@ -185,14 +185,14 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       </div>
 
       <h2 id="ittisal" className="sec">الاتصال والتعيين</h2>
-      <table className="grid card">
+      <table className="tbl card">
         <thead><tr><th>الصلة</th><th>السماع</th><th>الدليل</th></tr></thead>
         <tbody>
           {pairs.map((p, i) => <tr key={i}><td>{p.student} ← {p.teacher}</td><td><span className="chip chip-accent">{p.hearing}</span></td><td className="text-sm">{p.evidence}</td></tr>)}
         </tbody>
       </table>
       {identifications.length > 0 && (
-        <table className="grid card mt-3">
+        <table className="tbl card mt-3">
           <thead><tr><th>الطريق</th><th>الاسم كما ورد</th><th>المقترَح</th><th>الدليل</th><th>الدرجة</th></tr></thead>
           <tbody>
             {identifications.map((x, i) => <tr key={i}><td>{x.route}</td><td>{x.mention_text}</td><td>{x.candidate}</td><td className="text-sm">{x.evidence}</td><td><span className="chip">{x.strength}</span></td></tr>)}
@@ -201,7 +201,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       )}
 
       <h2 id="issues" className="sec">مشكلات الطبعات</h2>
-      <table className="grid card">
+      <table className="tbl card">
         <tbody>
           {issues.map((x) => <tr key={x.id}><td className="w-44"><span className="chip chip-warn">{x.kind}</span></td><td className="text-sm">{x.evidence}</td><td className="text-xs text-[var(--muted)] w-40">{x.author}، {x.work}</td></tr>)}
         </tbody>
