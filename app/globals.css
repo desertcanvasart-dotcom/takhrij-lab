@@ -1,5 +1,53 @@
 @import "tailwindcss";
 
+/* خط ثمانية (Thmanyah Serif Display): ملفاته في public/fonts — رخصته تمنع نشرها للتنزيل، فالمستودع يبقى خاصًا */
+@font-face {
+  font-family: "Thmanyah Serif Display";
+  font-weight: 300;
+  font-display: swap;
+  src: local("Thmanyah Serif Display Light"), local("ThmanyahSerifDisplay-Light"),
+       url("/fonts/ThmanyahSerifDisplay-Light.woff2") format("woff2"),
+       url("/fonts/ThmanyahSerifDisplay-Light.otf") format("opentype"),
+       url("/fonts/ThmanyahSerifDisplay-Light.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Thmanyah Serif Display";
+  font-weight: 400;
+  font-display: swap;
+  src: local("Thmanyah Serif Display Regular"), local("ThmanyahSerifDisplay-Regular"),
+       url("/fonts/ThmanyahSerifDisplay-Regular.woff2") format("woff2"),
+       url("/fonts/ThmanyahSerifDisplay-Regular.otf") format("opentype"),
+       url("/fonts/ThmanyahSerifDisplay-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Thmanyah Serif Display";
+  font-weight: 500;
+  font-display: swap;
+  src: local("Thmanyah Serif Display Medium"), local("ThmanyahSerifDisplay-Medium"),
+       url("/fonts/ThmanyahSerifDisplay-Medium.woff2") format("woff2"),
+       url("/fonts/ThmanyahSerifDisplay-Medium.otf") format("opentype"),
+       url("/fonts/ThmanyahSerifDisplay-Medium.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Thmanyah Serif Display";
+  font-weight: 700;
+  font-display: swap;
+  src: local("Thmanyah Serif Display Bold"), local("ThmanyahSerifDisplay-Bold"),
+       url("/fonts/ThmanyahSerifDisplay-Bold.woff2") format("woff2"),
+       url("/fonts/ThmanyahSerifDisplay-Bold.otf") format("opentype"),
+       url("/fonts/ThmanyahSerifDisplay-Bold.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Thmanyah Serif Display";
+  font-weight: 900;
+  font-display: swap;
+  src: local("Thmanyah Serif Display Black"), local("ThmanyahSerifDisplay-Black"),
+       url("/fonts/ThmanyahSerifDisplay-Black.woff2") format("woff2"),
+       url("/fonts/ThmanyahSerifDisplay-Black.otf") format("opentype"),
+       url("/fonts/ThmanyahSerifDisplay-Black.ttf") format("truetype");
+}
+
+
 :root {
   --ink: #1d2327;
   --muted: #6b7280;
@@ -16,10 +64,10 @@
 }
 html { background: var(--paper); color: var(--ink); }
 body {
-  font-family: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+  font-family: "Thmanyah Serif Display", "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
   font-size: 15px; line-height: 1.8;
 }
-.nass { font-family: "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif; font-size: 1.12rem; line-height: 2.1; }
+.nass { font-family: "Thmanyah Serif Display", "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif; font-size: 1.12rem; line-height: 2.1; }
 .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.25rem; box-shadow: 0 1px 2px rgba(30, 30, 20, .04); }
 a.card, .card-hover { transition: border-color .15s, box-shadow .15s, transform .15s; }
 a.card:hover, .card-hover:hover { border-color: var(--accent); box-shadow: 0 4px 14px rgba(31, 95, 91, .08); }
