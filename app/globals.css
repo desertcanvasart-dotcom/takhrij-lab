@@ -51,7 +51,7 @@ body {
 a.card, .card-hover { transition: border-color .15s, box-shadow .15s, transform .15s; }
 a.card:hover, .card-hover:hover { border-color: var(--accent); box-shadow: 0 4px 14px rgba(31, 95, 91, .08); }
 .card-stripe { border-inline-start: 4px solid var(--stripe, var(--line)); }
-.chip { display: inline-flex; align-items: center; gap: .3rem; border: 1px solid var(--line); background: #f6f4ee; border-radius: 999px; padding: .05rem .65rem; font-size: .8rem; color: var(--muted); line-height: 1.7; }
+.chip { display: inline-flex; align-items: center; white-space: nowrap; gap: .3rem; border: 1px solid var(--line); background: #f6f4ee; border-radius: 999px; padding: .05rem .65rem; font-size: .8rem; color: var(--muted); line-height: 1.7; }
 .chip svg { width: 13px; height: 13px; }
 .chip-accent { border-color: #cfe3de; background: var(--accent-bg); color: var(--accent); }
 .chip-warn { border-color: #efdcb7; background: var(--warn-bg); color: var(--warn); }

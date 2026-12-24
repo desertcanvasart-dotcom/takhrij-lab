@@ -16,7 +16,7 @@ export default async function Settings() {
             <tr key={p.key}>
               <td className="font-medium">{p.question}</td>
               <td className="text-sm">{(p.options as string[]).join(" · ")}</td>
-              <td>{p.value ? <span className="chip chip-accent"><CheckCircle2 />{p.value}</span> : <span className="chip chip-warn"><Hourglass />ينتظر قرار المراجع</span>}</td>
+              <td className="w-48">{p.value ? <span className="chip chip-accent"><CheckCircle2 />{p.value}</span> : <span className="chip chip-warn"><Hourglass />ينتظر قرار المراجع</span>}</td>
               <td className="text-sm text-[var(--muted)]">{p.decided_by ? `${p.decided_by} — ${p.source ?? ""}` : ""}</td>
             </tr>
           ))}
