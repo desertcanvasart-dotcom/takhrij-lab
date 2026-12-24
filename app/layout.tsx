@@ -1,40 +1,32 @@
 import "./globals.css";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { BookOpenText, ListTree, Search, Library, SlidersHorizontal } from "lucide-react";
+import { BookOpenText } from "lucide-react";
+import Nav from "./nav";
 
 export const metadata: Metadata = { title: "مختبر التخريج" };
-
-const NAV = [
-  { href: "/", label: "الأحاديث", icon: ListTree },
-  { href: "/search", label: "البحث عن الطرق", icon: Search },
-  { href: "/library", label: "المكتبة", icon: Library },
-  { href: "/settings", label: "المسائل الخلافية", icon: SlidersHorizontal },
-];
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-      </head>
       <body>
-        <header className="border-b border-[var(--line)] bg-white/90 backdrop-blur sticky top-0 z-10">
-          <div className="mx-auto max-w-6xl px-5 py-2.5 flex items-center gap-5">
-            <Link href="/" className="flex items-center gap-2 font-bold text-[var(--accent)]">
-              <span className="icon-box"><BookOpenText /></span>
-              مختبر التخريج
+        <header className="border-b border-[var(--line)] bg-white">
+          <div className="mx-auto max-w-6xl px-5 pt-4 pb-3 flex items-center gap-3">
+            <Link href="/" className="flex items-center gap-3">
+              <span className="icon-box" style={{ width: 42, height: 42, borderRadius: 12 }}><BookOpenText style={{ width: 22, height: 22 }} /></span>
+              <span>
+                <span className="block text-2xl font-bold text-[var(--accent)] leading-tight">مختبر التخريج</span>
+                <span className="block text-xs text-[var(--muted)]">جمع الطرق ودراسة الأسانيد — الأداة تعرض والحكم للباحث</span>
+              </span>
             </Link>
-            <nav className="flex gap-1 text-sm text-[var(--muted)]">
-              {NAV.map(({ href, label, icon: Icon }) => (
-                <Link key={href} href={href} className="nav-link"><Icon />{label}</Link>
-              ))}
-            </nav>
-            <span className="ms-auto chip chip-warn">نسخة تجريبية — الأداة تعرض والحكم للباحث</span>
+            <span className="ms-auto chip chip-warn">نسخة تجريبية</span>
           </div>
         </header>
+        <nav className="border-b border-[var(--line)] bg-white/90 backdrop-blur sticky top-0 z-10">
+          <div className="mx-auto max-w-6xl px-5 py-1.5 flex gap-1 text-sm text-[var(--muted)] overflow-x-auto">
+            <Nav />
+          </div>
+        </nav>
         <main className="mx-auto max-w-6xl px-5 py-7">{children}</main>
       </body>
     </html>
