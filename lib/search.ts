@@ -3,6 +3,7 @@
 import { sql } from "./db";
 import { norm, words } from "./arabic";
 import { getRijal } from "./rijal";
+import { chainOf } from "./chain";
 
 export type Hit = {
   id: number; record_id: number; book_id: number; book: string; author: string | null;
@@ -11,18 +12,40 @@ export type Hit = {
   why: string; stage: 1 | 2 | 3; coverage: number;
 };
 type Row = Omit<Hit, "why" | "stage" | "coverage">;
+const withChain = (rows: Iterable<unknown>) => ([...rows] as Row[]).map((r) => ({ ...r, chain: chainOf(r.isnad, r.matn) }));
 
 const COLS = sql`s.id, s.record_id, r.book_id, b.title as book, b.author, r.hadith_no, r.volume, r.page,
-  r.seq as rseq, s.seq as sseq, s.isnad, s.matn, s.chain`;
+  r.seq as rseq, s.seq as sseq, s.isnad, s.matn`;
 const FROM = sql`takhrij.corpus_segments s join takhrij.corpus_records r on r.id = s.record_id
   join takhrij.corpus_books b on b.id = r.book_id`;
 
-// كل الأسانيد في الذاكرة لحساب ندرة الأسماء بسرعة (نحو 55 ألف سطر)
-const gi = globalThis as unknown as { isnads?: Promise<string[]> };
-function allIsnads() {
-  if (!gi.isnads) gi.isnads = sql`select coalesce(isnad, '') as i from takhrij.corpus_segments`.then((r) => r.map((x) => x.i as string))
-    .catch((e) => { gi.isnads = undefined; throw e; });
-  return gi.isnads;
+// فهرس الأسانيد في الذاكرة: لكل كلمة قائمة الأسانيد التي فيها، لإيجاد اسم راوٍ في كل المكتبة بسرعة
+class IsnadIndex {
+  ids: number[] = []; texts: string[] = []; post = new Map<string, number[]>();
+  constructor(rows: { id: number; i: string }[]) {
+    rows.forEach((r, k) => {
+      this.ids.push(r.id); this.texts.push(r.i);
+      for (const t of new Set(r.i.split(" "))) {
+        if (t.length < 2) continue;
+        let a = this.post.get(t); if (!a) { a = []; this.post.set(t, a); } a.push(k);
+      }
+    });
+  }
+  /** مواضع الأسانيد التي فيها الاسم بنصه */
+  find(name: string): number[] {
+    const toks = name.split(" ").filter((t) => t.length >= 2);
+    if (!toks.length) return [];
+    let best: number[] | undefined;
+    for (const t of toks) { const p = this.post.get(t); if (!p) return []; if (!best || p.length < best.length) best = p; }
+    return best!.filter((k) => this.texts[k].includes(name));
+  }
+}
+const gi = globalThis as unknown as { isnadIdx?: Promise<IsnadIndex> };
+function isnadIndex() {
+  if (!gi.isnadIdx) gi.isnadIdx = sql`select id, coalesce(isnad, '') as i from takhrij.corpus_segments`
+    .then((r) => new IsnadIndex(r as unknown as { id: number; i: string }[]))
+    .catch((e) => { gi.isnadIdx = undefined; throw e; });
+  return gi.isnadIdx;
 }
 
 const like = (w: string) => "%" + w.replace(/[%_\\]/g, "\\$&") + "%";
@@ -54,8 +77,8 @@ export async function searchRoutes(seed: string, opts = { t1: 0.6, t2: 0.4, t3: 
     if (rest < opts.t1 * total) break;
     must.push(w); rest -= idf[w];
   }
-  const cand1 = (await sql`select ${COLS} from ${FROM}
-    where coalesce(nullif(s.matn, ''), s.isnad) like any(${must.map(like)})`) as unknown as Row[];
+  const cand1 = withChain(await sql`select ${COLS} from ${FROM}
+    where coalesce(nullif(s.matn, ''), s.isnad) like any(${must.map(like)})`);
   for (const r of cand1) {
     const c = coverage(r);
     if (c >= opts.t1) hits.set(r.id, { ...r, why: "تشابه المتن", stage: 1, coverage: c });
@@ -67,10 +90,11 @@ export async function searchRoutes(seed: string, opts = { t1: 0.6, t2: 0.4, t3: 
     const ch = (h.chain || []).map((l) => l.name).filter((x) => x !== "ﷺ" && x !== "ح");
     for (const nm of ch.slice(-3)) if (nm.split(" ").length <= 4 && nm.length >= 6) nameCount.set(nm, (nameCount.get(nm) ?? 0) + 1);
   }
-  const isnads = await allIsnads();
+  const idx = await isnadIndex();
+  const found = new Map<string, number[]>();
   const dfOf = async (list: string[]) => {
     const m = new Map<string, number>();
-    for (const nm of list) { let k = 0; for (const t of isnads) if (t.includes(nm)) k++; m.set(nm, k); }
+    for (const nm of list) { const f = found.get(nm) ?? idx.find(nm); found.set(nm, f); m.set(nm, f.length); }
     return m;
   };
   const nameDf = await dfOf([...nameCount.keys()]);
@@ -81,7 +105,9 @@ export async function searchRoutes(seed: string, opts = { t1: 0.6, t2: 0.4, t3: 
   try {
     const R = await getRijal();
     for (const h of hits.values()) {
-      const ch = (h.chain || []).map((l) => l.name.split(" / ")[0]).filter((x) => x !== "ﷺ" && x !== "ح");
+      // يكفي أعلى الإسناد (ومعه حلقتان تحته لتعين على التعريف)
+      const ch = (h.chain || []).map((l) => l.name.split(" / ")[0]).filter((x) => x !== "ﷺ" && x !== "ح").slice(-5);
+      if (!ch.slice(-3).some((nm) => names.includes(nm))) continue;
       const res = R.resolve(ch);
       ch.forEach((nm, k) => {
         if (k < ch.length - 3 || !res[k].length || !names.includes(nm)) return;
@@ -99,7 +125,10 @@ export async function searchRoutes(seed: string, opts = { t1: 0.6, t2: 0.4, t3: 
   const tag = (nm: string) => (aliasOf.has(nm) && !nameCount.has(nm) ? `${nm} (${aliasOf.get(nm)})` : nm);
 
   if (names.length) {
-    const cand2 = (await sql`select ${COLS} from ${FROM} where s.isnad like any(${names.map(like)})`) as unknown as Row[];
+    const ids2 = new Set<number>();
+    for (const nm of names) for (const k of found.get(nm) ?? idx.find(nm)) ids2.add(idx.ids[k]);
+    for (const id of hits.keys()) ids2.delete(id);
+    const cand2 = ids2.size ? withChain(await sql`select ${COLS} from ${FROM} where s.id = any(${[...ids2]})`) : [];
     for (const r of cand2) {
       if (hits.has(r.id)) continue;
       const c = coverage(r);
@@ -109,12 +138,11 @@ export async function searchRoutes(seed: string, opts = { t1: 0.6, t2: 0.4, t3: 
       }
     }
   }
-
   // 3) الجوار في الباب
   const around = [...hits.values()].flatMap((h) => [-2, -1, 1, 2].map((d) => `${h.book_id}:${h.rseq + d}`));
   if (around.length) {
-    const cand3 = (await sql`select ${COLS} from ${FROM}
-      where (r.book_id::text || ':' || r.seq::text) = any(${[...new Set(around)]})`) as unknown as Row[];
+    const cand3 = withChain(await sql`select ${COLS} from ${FROM}
+      where (r.book_id::text || ':' || r.seq::text) = any(${[...new Set(around)]})`);
     for (const r of cand3) {
       if (hits.has(r.id)) continue;
       const c = coverage(r);
@@ -125,7 +153,6 @@ export async function searchRoutes(seed: string, opts = { t1: 0.6, t2: 0.4, t3: 
         hits.set(r.id, { ...r, why: "جوار في الباب" + (shared.length ? ": " + shared.slice(0, 2).map(tag).join("، ") : ""), stage: 3, coverage: c });
     }
   }
-
   const list = [...hits.values()].sort((a, b) => a.book_id - b.book_id || a.rseq - b.rseq || a.sseq - b.sseq);
   return { seedW, names: names.filter((n) => !aliasOf.has(n) || nameCount.has(n)), aliases: aliases.map(tag), hits: list, idf };
 }
@@ -134,7 +161,8 @@ export async function getRecord(id: number) {
   const [rec] = await sql`select r.*, b.title as book, b.author, b.editor, b.publisher, b.edition_no, b.uri
     from takhrij.corpus_records r join takhrij.corpus_books b on b.id = r.book_id where r.id = ${id}`;
   if (!rec) return null;
-  const segs = await sql`select id, seq, isnad, matn, chain from takhrij.corpus_segments where record_id = ${id} order by seq`;
+  const segs = ([...await sql`select id, seq, isnad, matn from takhrij.corpus_segments where record_id = ${id} order by seq`] as
+    { id: number; seq: number; isnad: string | null; matn: string | null }[]).map((s) => ({ ...s, chain: chainOf(s.isnad, s.matn) }));
   const [prev] = await sql`select id from takhrij.corpus_records where book_id = ${rec.book_id} and seq < ${rec.seq} order by seq desc limit 1`;
   const [next] = await sql`select id from takhrij.corpus_records where book_id = ${rec.book_id} and seq > ${rec.seq} order by seq limit 1`;
   return { rec, segs, prev: prev?.id as number | undefined, next: next?.id as number | undefined };

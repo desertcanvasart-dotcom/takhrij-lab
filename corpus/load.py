@@ -27,8 +27,8 @@ def main(dsn, paths):
                 for i, (s, hint) in enumerate(r["segments"]):
                     chain, matn = chain_and_matn(s, hint)
                     isnad = s[: len(s) - len(matn)] if matn else s
-                    rows.append((rid, i, isnad, matn, json.dumps([{"phrase": p, "name": nm} for p, nm in chain], ensure_ascii=False)))
-                cur.executemany("insert into takhrij.corpus_segments(record_id,seq,isnad,matn,chain) values (%s,%s,%s,%s,%s)", rows)
+                    rows.append((rid, i, isnad, matn))
+                cur.executemany("insert into takhrij.corpus_segments(record_id,seq,isnad,matn) values (%s,%s,%s,%s)", rows)
                 n += 1
             con.commit()
             print(uri, n, "حديثًا")

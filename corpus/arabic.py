@@ -72,3 +72,23 @@ def chain_and_matn(seg_norm: str, isnad_hint: str | None = None):
 # بدء إسناد جديد داخل الرقم الواحد
 # يُطبَّق على النص الخام (قبل التطبيع) لأن علامات الترقيم تدل على نهاية المتن
 NEW_CHAIN = re.compile(r"(?:(?<=[.»\"”؟])|(?<=\sح))\s*(?=و?(?:أخبرنا|حدثنا|حدثني|أخبرني|أنبأنا|وحدثنا)[\s،:])")
+
+
+TAIL_PROPHET = re.compile(r"(?:عن|ان|سمعت|قال)\s+(?:النبي|رسول الله)(?!\S)\s*ﷺ?.*$")
+MATN_HEAD = re.compile(r"^(?:ان|عن|قال|سمعت|رايت)?\s*(?:النبي|رسول الله)(?!\S)")
+
+
+def chain_of(isnad, matn):
+    """الإسناد المخزَّن والمتن -> الرواة بصيغهم. مطابق لـ lib/chain.ts (يُحسب ولا يُخزَّن)."""
+    isn = isnad or ""
+    prophet = False
+    t = TAIL_PROPHET.search(isn)
+    if t and matn is not None:
+        isn = isn[: t.start()]; prophet = True
+    elif matn and MATN_HEAD.search(matn):
+        prophet = True
+    out, _ = chain_and_matn(isn, isn)          # التقطيع وحده (المتن فارغ)
+    out = [x for x in out if x[1] != "ﷺ"]
+    if prophet:
+        out.append(("—", "ﷺ"))
+    return [{"phrase": p, "name": n} for p, n in out]

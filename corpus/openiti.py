@@ -3,7 +3,7 @@ import re, json, sys
 from arabic import norm, NEW_CHAIN
 
 DIG = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
-HEAD = re.compile(r"^### \|+\s*([0-9٠-٩]+)\s*-", re.M)
+HEAD = re.compile(r"^### (?:\|+|\$+)\s*([0-9٠-٩]+)\s*-", re.M)
 PAGE = re.compile(r"PageV(\d+)P(\d+)")
 INLINE_PAGE = re.compile(r"\[ص:\s*(\d+)\]")
 

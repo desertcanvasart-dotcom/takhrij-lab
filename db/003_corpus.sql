@@ -25,8 +25,7 @@ create table if not exists takhrij.corpus_segments (
   record_id int not null references takhrij.corpus_records(id) on delete cascade,
   seq int not null,
   isnad text,
-  matn text,
-  chain jsonb                        -- [{"phrase":"حدثنا","name":"شعبه"}, ...]
+  matn text                          -- التقطيع إلى رواة يُحسب عند العرض (lib/chain.ts)
 );
 create index if not exists corpus_records_book_no on takhrij.corpus_records(book_id, hadith_no);
 create index if not exists corpus_records_book on takhrij.corpus_records(book_id);

@@ -23,10 +23,12 @@ class Searcher:
         if rijal:
             from identify import Rijal
             self.rijal = Rijal(dsn)
-        q = """select s.id, r.id, b.id, b.title, r.hadith_no, r.volume, r.page, r.seq, s.seq, s.isnad, s.matn, s.chain
+        q = """select s.id, r.id, b.id, b.title, r.hadith_no, r.volume, r.page, r.seq, s.seq, s.isnad, s.matn
                from takhrij.corpus_segments s join takhrij.corpus_records r on r.id=s.record_id
                join takhrij.corpus_books b on b.id=r.book_id"""
-        self.rows = self.con.execute(q + (" where b.id = any(%s)" if books else ""), (books,) if books else ()).fetchall()
+        from arabic import chain_of
+        self.rows = [tuple(r) + (chain_of(r[9], r[10]),) for r in
+                     self.con.execute(q + (" where b.id = any(%s)" if books else ""), (books,) if books else ()).fetchall()]
         self.df = collections.Counter()
         self.mw = []
         for row in self.rows:
