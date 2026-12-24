@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Search, FileText, GitBranch, Layers, Library, Lightbulb, BookMarked, ExternalLink } from "lucide-react";
 import { searchRoutes, type Hit } from "@/lib/search";
-import { PageTitle, Section, Stat } from "../ui";
+import { identifyChain } from "@/lib/rijal";
+import { PageTitle, Section, Stat, gradeChip } from "../ui";
 
 export const dynamic = "force-dynamic";
 
@@ -11,15 +12,27 @@ const STAGE: Record<number, { cls: string; color: string; Icon: typeof FileText 
   3: { cls: "chip chip-warn", color: "var(--warn)", Icon: Layers },
 };
 
-function Chain({ chain }: { chain: Hit["chain"] }) {
+type Ident = Awaited<ReturnType<typeof identifyChain>>;
+
+function Chain({ chain, ident }: { chain: Hit["chain"]; ident?: Ident }) {
   return (
-    <span className="nass text-[0.98rem]">
-      {chain.map((l, i) => (
-        <span key={i}>
-          {i > 0 && <span className="phrase"> {l.phrase && l.phrase !== "—" ? l.phrase : "←"} </span>}
-          {l.name === "ح" ? <span className="chip">تحويل</span> : <span className="font-semibold">{l.name}</span>}
-        </span>
-      ))}
+    <span className="nass text-[0.98rem] leading-[2.4]">
+      {chain.map((l, i) => {
+        const id = ident?.[i];
+        return (
+          <span key={i}>
+            {i > 0 && <span className="phrase"> {l.phrase && l.phrase !== "—" ? l.phrase : "←"} </span>}
+            {l.name === "ح" ? <span className="chip">تحويل</span>
+              : id && id.confirmed ? (
+                <Link href={`/rawi/${id.id}`} className="font-semibold hover:text-[var(--accent)] border-b border-dotted border-[var(--muted)]"
+                  title={`${id.label}${id.grade ? " — " + id.grade : ""}${id.evidence.length ? "\n" + id.evidence.join("\n") : ""}${id.alternatives ? `\n(${id.alternatives} مرشح آخر)` : ""}`}>
+                  {l.name}
+                  {id.grade && <sup className={gradeChip(id.grade) + " ms-1 !text-[0.65rem] !px-1.5 !py-0"}>{id.grade.split(" ")[0]}</sup>}
+                </Link>)
+              : <span className="font-semibold">{l.name}</span>}
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -27,6 +40,10 @@ function Chain({ chain }: { chain: Hit["chain"] }) {
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;
   const res = q.trim() ? await searchRoutes(q) : null;
+  const idents = new Map<number, Ident>();
+  if (res) {
+    try { for (const h of res.hits) idents.set(h.id, await identifyChain(h.chain || [])); } catch { /* قاعدة الرواة غير محمّلة */ }
+  }
   const byBook = new Map<number, Hit[]>();
   for (const h of res?.hits ?? []) byBook.set(h.book_id, [...(byBook.get(h.book_id) ?? []), h]);
 
@@ -72,6 +89,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             <div className="mt-2 text-sm flex flex-wrap gap-2 items-center">
               <span className="text-[var(--muted)]">رواة أعلى الإسناد الذين وُسِّع بهم البحث:</span>
               {res.names.map((n) => <span key={n} className="chip chip-info">{n}</span>)}
+              <span className="text-xs text-[var(--muted)]">· الاسم المنقّط يفتح ترجمة الراوي كما عرّفته الأداة، والشارة حكم التقريب</span>
+            </div>
+          )}
+          {res.aliases.length > 0 && (
+            <div className="mt-2 text-sm flex flex-wrap gap-2 items-center">
+              <span className="text-[var(--muted)]">أسماء أخرى للرواة أنفسهم من قاعدة الرواة:</span>
+              {res.aliases.slice(0, 12).map((n) => <span key={n} className="chip chip-warn">{n.split(" (")[0]}</span>)}
+              {res.aliases.length > 12 && <span className="chip">+{res.aliases.length - 12}</span>}
             </div>
           )}
           <p className="mt-3 text-sm flex items-center gap-2 text-[var(--muted)]">
@@ -101,7 +126,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                         {Math.round(h.coverage * 100)}٪
                       </span>
                     </div>
-                    <div className="mt-2"><Chain chain={h.chain || []} /></div>
+                    <div className="mt-2"><Chain chain={h.chain || []} ident={idents.get(h.id)} /></div>
                     {h.matn && <p className="nass mt-1 text-[var(--muted)]">{h.matn.length > 220 ? h.matn.slice(0, 220) + "…" : h.matn}</p>}
                   </div>
                 ))}

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ArrowLeft, Library, BookOpen, GitBranch } from "lucide-react";
 import { getRecord } from "@/lib/search";
-import { PageTitle, Section } from "../../ui";
+import { identifyChain } from "@/lib/rijal";
+import { PageTitle, Section, gradeChip } from "../../ui";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,10 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
   const d = await getRecord(Number(id));
   if (!d) notFound();
   const { rec, segs, prev, next } = d;
+  const idents: Awaited<ReturnType<typeof identifyChain>>[] = [];
+  for (const s of segs) {
+    try { idents.push(await identifyChain(s.chain as { phrase: string | null; name: string }[])); } catch { idents.push([]); }
+  }
   return (
     <div>
       <div className="flex items-center gap-3 text-sm">
@@ -28,14 +33,29 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
       <Section icon={GitBranch} tone="info" title="الأسانيد كما قطّعتها الأداة" count={segs.length} />
       <p className="text-sm text-[var(--muted)] mb-2">تقطيع آلي للمراجعة؛ قد يخطئ في المقرونين والتحويل وحدّ المتن.</p>
       <div className="grid gap-3">
-        {segs.map((s) => (
+        {segs.map((s, si) => (
           <div key={s.id as number} className="card">
             <table className="tbl">
-              <thead><tr><th className="w-24">الصيغة</th><th>الراوي كما ورد</th></tr></thead>
+              <thead><tr><th className="w-24">الصيغة</th><th>الراوي كما ورد</th><th>من هو (اقتراح الأداة)</th><th>حكم التقريب</th></tr></thead>
               <tbody>
-                {(s.chain as { phrase: string | null; name: string }[]).map((l, i) => (
-                  <tr key={i}><td className="phrase">{l.phrase}</td><td className="nass">{l.name === "ح" ? "— تحويل —" : l.name}</td></tr>
-                ))}
+                {(s.chain as { phrase: string | null; name: string }[]).map((l, i) => {
+                  const id = idents[si]?.[i];
+                  return (
+                    <tr key={i}>
+                      <td className="phrase">{l.phrase}</td>
+                      <td className="nass">{l.name === "ح" ? "— تحويل —" : l.name}</td>
+                      <td className="text-sm">
+                        {id ? <>
+                          <Link href={`/rawi/${id.id}`} className={id.confirmed ? "link" : "text-[var(--muted)] hover:underline"}>{id.label}</Link>
+                          {!id.confirmed && <span className="chip ms-1">غير مؤكد</span>}
+                          {id.evidence.length > 0 && <div className="text-xs text-[var(--muted)]">{id.evidence.join(" · ")}</div>}
+                          {id.alternatives > 0 && <div className="text-xs text-[var(--warn)]">{id.alternatives} مرشح آخر</div>}
+                        </> : <span className="text-[var(--muted)]">{l.name === "ﷺ" || l.name === "ح" ? "" : "غير معروف في التهذيب"}</span>}
+                      </td>
+                      <td>{id?.grade && id.confirmed ? <span className={gradeChip(id.grade)}>{id.grade}</span> : null}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
             {s.matn && <p className="nass mt-2"><span className="phrase">المتن: </span>{s.matn as string}</p>}

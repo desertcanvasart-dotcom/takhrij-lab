@@ -47,3 +47,11 @@ export function PageTitle({ icon, tone, title, sub }: { icon: LucideIcon; tone?:
 }
 
 export const statusChip = (s: string | null) => (s === "موقوف" ? "chip chip-warn" : s === "مرفوع" ? "chip chip-accent" : "chip");
+
+export function gradeChip(g: string | null | undefined) {
+  if (!g) return "chip";
+  if (/صحاب|ثقه|امام|حافظ/.test(g)) return "chip chip-accent";
+  if (/صدوق|لا باس/.test(g)) return "chip chip-info";
+  if (/مقبول|مستور/.test(g)) return "chip chip-warn";
+  return "chip chip-rose";
+}

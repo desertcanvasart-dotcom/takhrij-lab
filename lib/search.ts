@@ -2,6 +2,7 @@
 // 1) تشابه المتن موزونًا بندرة الكلمات  2) التوسيع بأسماء أعلى الإسناد  3) الجوار في الباب
 import { sql } from "./db";
 import { norm, words } from "./arabic";
+import { getRijal } from "./rijal";
 
 export type Hit = {
   id: number; record_id: number; book_id: number; book: string; author: string | null;
@@ -16,11 +17,19 @@ const COLS = sql`s.id, s.record_id, r.book_id, b.title as book, b.author, r.hadi
 const FROM = sql`takhrij.corpus_segments s join takhrij.corpus_records r on r.id = s.record_id
   join takhrij.corpus_books b on b.id = r.book_id`;
 
+// كل الأسانيد في الذاكرة لحساب ندرة الأسماء بسرعة (نحو 55 ألف سطر)
+const gi = globalThis as unknown as { isnads?: Promise<string[]> };
+function allIsnads() {
+  if (!gi.isnads) gi.isnads = sql`select coalesce(isnad, '') as i from takhrij.corpus_segments`.then((r) => r.map((x) => x.i as string))
+    .catch((e) => { gi.isnads = undefined; throw e; });
+  return gi.isnads;
+}
+
 const like = (w: string) => "%" + w.replace(/[%_\\]/g, "\\$&") + "%";
 
 export async function searchRoutes(seed: string, opts = { t1: 0.6, t2: 0.4, t3: 0.4, maxNameDf: 400 }) {
   const seedW = [...new Set(words(norm(seed)))];
-  if (!seedW.length) return { seedW, names: [] as string[], hits: [] as Hit[], idf: {} as Record<string, number> };
+  if (!seedW.length) return { seedW, names: [] as string[], aliases: [] as string[], hits: [] as Hit[], idf: {} as Record<string, number> };
 
   const [{ n }] = await sql`select count(*)::int as n from takhrij.corpus_segments`;
   const dfRows = await sql`select word, df from takhrij.corpus_word_df where word = any(${seedW})`;
@@ -58,12 +67,37 @@ export async function searchRoutes(seed: string, opts = { t1: 0.6, t2: 0.4, t3: 
     const ch = (h.chain || []).map((l) => l.name).filter((x) => x !== "ﷺ" && x !== "ح");
     for (const nm of ch.slice(-3)) if (nm.split(" ").length <= 4 && nm.length >= 6) nameCount.set(nm, (nameCount.get(nm) ?? 0) + 1);
   }
-  let names = [...nameCount.keys()];
-  if (names.length) {
-    const dfs = await sql`select nm, (select count(*) from takhrij.corpus_segments s where s.isnad like '%' || nm || '%')::int as df
-      from unnest(${names}::text[]) nm`;
-    names = dfs.filter((d) => d.df > 0 && d.df <= opts.maxNameDf).map((d) => d.nm as string);
-  }
+  const isnads = await allIsnads();
+  const dfOf = async (list: string[]) => {
+    const m = new Map<string, number>();
+    for (const nm of list) { let k = 0; for (const t of isnads) if (t.includes(nm)) k++; m.set(nm, k); }
+    return m;
+  };
+  const nameDf = await dfOf([...nameCount.keys()]);
+  let names = [...nameCount.keys()].filter((nm) => { const d = nameDf.get(nm) ?? 0; return d > 0 && d <= opts.maxNameDf; });
+
+  // أسماء أخرى للراوي نفسه من قاعدة الرواة: «أبو حاجب» = «سوادة بن عاصم العنزي»
+  const aliasOf = new Map<string, string>();
+  try {
+    const R = await getRijal();
+    for (const h of hits.values()) {
+      const ch = (h.chain || []).map((l) => l.name.split(" / ")[0]).filter((x) => x !== "ﷺ" && x !== "ح");
+      const res = R.resolve(ch);
+      ch.forEach((nm, k) => {
+        if (k < ch.length - 3 || !res[k].length || !names.includes(nm)) return;
+        const id = res[k][0].id;
+        for (const f of R.forms.get(id) ?? []) {
+          if (f.split(" ").length >= 2 && !f.startsWith("ابن ") && f !== nm && !aliasOf.has(f)) aliasOf.set(f, `${nm} = ${R.label(id)}`);
+        }
+      });
+    }
+  } catch { /* قاعدة الرواة غير محمّلة بعد: نكمل بدونها */ }
+  const aliasDf = await dfOf([...aliasOf.keys()]);
+  const aliases = [...aliasOf.keys()].filter((a) => !names.includes(a) && (aliasDf.get(a) ?? 0) > 0 && (aliasDf.get(a) ?? 0) <= opts.maxNameDf);
+  names = [...names, ...aliases];
+  const dfAny = (nm: string) => aliasDf.get(nm) ?? nameDf.get(nm) ?? 999;
+  const tag = (nm: string) => (aliasOf.has(nm) && !nameCount.has(nm) ? `${nm} (${aliasOf.get(nm)})` : nm);
+
   if (names.length) {
     const cand2 = (await sql`select ${COLS} from ${FROM} where s.isnad like any(${names.map(like)})`) as unknown as Row[];
     for (const r of cand2) {
@@ -71,7 +105,7 @@ export async function searchRoutes(seed: string, opts = { t1: 0.6, t2: 0.4, t3: 
       const c = coverage(r);
       if (c >= opts.t2) {
         const shared = names.filter((nm) => (r.isnad || "").includes(nm)).slice(0, 3);
-        hits.set(r.id, { ...r, why: "إسناد: " + shared.join("، "), stage: 2, coverage: c });
+        hits.set(r.id, { ...r, why: "إسناد: " + shared.map(tag).join("، "), stage: 2, coverage: c });
       }
     }
   }
@@ -85,13 +119,15 @@ export async function searchRoutes(seed: string, opts = { t1: 0.6, t2: 0.4, t3: 
       if (hits.has(r.id)) continue;
       const c = coverage(r);
       const shared = names.filter((nm) => (r.isnad || "").includes(nm));
-      if (c >= opts.t3 || (shared.length && c >= 0.15))
-        hits.set(r.id, { ...r, why: "جوار في الباب" + (shared.length ? ": " + shared.slice(0, 2).join("، ") : ""), stage: 3, coverage: c });
+      const rarest = shared.length ? Math.min(...shared.map(dfAny)) : 999;
+      // راوٍ نادر من أعلى الإسناد بجوار موضع معثور عليه: يُقترح ولو اختلف اللفظ (كالموقوف المحكي)
+      if (c >= opts.t3 || (shared.length && c >= 0.15) || (shared.length && rarest <= 30))
+        hits.set(r.id, { ...r, why: "جوار في الباب" + (shared.length ? ": " + shared.slice(0, 2).map(tag).join("، ") : ""), stage: 3, coverage: c });
     }
   }
 
   const list = [...hits.values()].sort((a, b) => a.book_id - b.book_id || a.rseq - b.rseq || a.sseq - b.sseq);
-  return { seedW, names, hits: list, idf };
+  return { seedW, names: names.filter((n) => !aliasOf.has(n) || nameCount.has(n)), aliases: aliases.map(tag), hits: list, idf };
 }
 
 export async function getRecord(id: number) {
@@ -113,4 +149,26 @@ export async function getBooks() {
 export async function findByNumber(bookId: number, no: string) {
   const [r] = await sql`select id from takhrij.corpus_records where book_id = ${bookId} and hadith_no = ${no} order by seq limit 1`;
   return r?.id as number | undefined;
+}
+
+// ---------------------------------------------------------------- الرواة
+export async function getRawi(id: number) {
+  const [r] = await sql`select * from takhrij.rijal_narrators where id = ${id}`;
+  if (!r) return null;
+  const links = await sql`select l.role, l.name_norm, l.linked_id, n.grade from takhrij.rijal_links l
+    left join takhrij.rijal_narrators n on n.id = l.linked_id where l.narrator_id = ${id} order by l.role, l.seq`;
+  const notes = await sql`select text from takhrij.rijal_notes where narrator_id = ${id} order by seq`;
+  const forms = await sql`select form, kind from takhrij.rijal_aliases where narrator_id = ${id} order by length(form) desc`;
+  return { r, links, notes, forms };
+}
+
+export async function findRawi(q: string) {
+  const { canon } = await import("./rijal");
+  const c = canon(q);
+  if (!c) return [];
+  return sql`select n.id, n.nasab, n.kunyas, n.nisbas, n.grade, n.tabaqa, n.codes, n.heading
+    from takhrij.rijal_narrators n
+    where n.id in (select narrator_id from takhrij.rijal_aliases where form = ${c} or form like ${c + " %"})
+       or n.heading like ${"%" + q.trim() + "%"}
+    order by (select count(*) from takhrij.rijal_links l where l.narrator_id = n.id) desc limit 60`;
 }
