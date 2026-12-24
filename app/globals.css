@@ -1,50 +1,29 @@
 @import "tailwindcss";
 
-/* خط ثمانية (Thmanyah Serif Display): ملفاته في public/fonts — رخصته تمنع نشرها للتنزيل، فالمستودع يبقى خاصًا */
+/* خط ثمانية (Thmanyah Serif Display) من الحزمة الرسمية، محوّل إلى woff2. رخصته تمنع نشر ملفاته للتنزيل، فالمستودع يبقى خاصًا */
 @font-face {
   font-family: "Thmanyah Serif Display";
   font-weight: 300;
   font-display: swap;
-  src: local("Thmanyah Serif Display Light"), local("ThmanyahSerifDisplay-Light"),
-       url("/fonts/ThmanyahSerifDisplay-Light.woff2") format("woff2"),
-       url("/fonts/ThmanyahSerifDisplay-Light.otf") format("opentype"),
-       url("/fonts/ThmanyahSerifDisplay-Light.ttf") format("truetype");
+  src: url("/fonts/ThmanyahSerifDisplay-Light.woff2") format("woff2");
 }
 @font-face {
   font-family: "Thmanyah Serif Display";
   font-weight: 400;
   font-display: swap;
-  src: local("Thmanyah Serif Display Regular"), local("ThmanyahSerifDisplay-Regular"),
-       url("/fonts/ThmanyahSerifDisplay-Regular.woff2") format("woff2"),
-       url("/fonts/ThmanyahSerifDisplay-Regular.otf") format("opentype"),
-       url("/fonts/ThmanyahSerifDisplay-Regular.ttf") format("truetype");
-}
-@font-face {
-  font-family: "Thmanyah Serif Display";
-  font-weight: 500;
-  font-display: swap;
-  src: local("Thmanyah Serif Display Medium"), local("ThmanyahSerifDisplay-Medium"),
-       url("/fonts/ThmanyahSerifDisplay-Medium.woff2") format("woff2"),
-       url("/fonts/ThmanyahSerifDisplay-Medium.otf") format("opentype"),
-       url("/fonts/ThmanyahSerifDisplay-Medium.ttf") format("truetype");
+  src: url("/fonts/ThmanyahSerifDisplay-Regular.woff2") format("woff2");
 }
 @font-face {
   font-family: "Thmanyah Serif Display";
   font-weight: 700;
   font-display: swap;
-  src: local("Thmanyah Serif Display Bold"), local("ThmanyahSerifDisplay-Bold"),
-       url("/fonts/ThmanyahSerifDisplay-Bold.woff2") format("woff2"),
-       url("/fonts/ThmanyahSerifDisplay-Bold.otf") format("opentype"),
-       url("/fonts/ThmanyahSerifDisplay-Bold.ttf") format("truetype");
+  src: url("/fonts/ThmanyahSerifDisplay-Bold.woff2") format("woff2");
 }
 @font-face {
   font-family: "Thmanyah Serif Display";
   font-weight: 900;
   font-display: swap;
-  src: local("Thmanyah Serif Display Black"), local("ThmanyahSerifDisplay-Black"),
-       url("/fonts/ThmanyahSerifDisplay-Black.woff2") format("woff2"),
-       url("/fonts/ThmanyahSerifDisplay-Black.otf") format("opentype"),
-       url("/fonts/ThmanyahSerifDisplay-Black.ttf") format("truetype");
+  src: url("/fonts/ThmanyahSerifDisplay-Black.woff2") format("woff2");
 }
 
 
@@ -62,7 +41,7 @@
   --rose: #8c3b4f;        /* وردي داكن: أقوال الأئمة */
   --rose-bg: #f8ecef;
 }
-html { background: var(--paper); color: var(--ink); }
+html { background: var(--paper); color: var(--ink); font-size: 106.25%; } /* خط ثمانية أصغر عينًا من Plex، فكُبّر الأساس قليلًا */
 body {
   font-family: "Thmanyah Serif Display", "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
   font-size: 15px; line-height: 1.8;
