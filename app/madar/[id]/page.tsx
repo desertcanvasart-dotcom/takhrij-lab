@@ -5,6 +5,7 @@ import { Users, Quote, Scale, GitCompare, Route as RouteIcon, Link2, AlertTriang
   FileCheck2, FileX2, BookMarked, ChevronDown, ScrollText } from "lucide-react";
 import { Section, Stat, statusChip } from "../../ui";
 import RouteTree from "./tree";
+import Compare, { type Witness } from "./compare";
 import { Network } from "lucide-react";
 import { mapNarrators, type Brief } from "@/lib/rijal";
 import { gradeClass } from "@/lib/grade";
@@ -69,6 +70,18 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
 
   const srcByRoute = new Map<number, (typeof sources)[number][]>();
   for (const s of sources) srcByRoute.set(s.route_id, [...(srcByRoute.get(s.route_id) || []), s]);
+  // نصوص المصادر للمقارنة
+  const witnesses: Witness[] = [];
+  for (const r of routes) for (const s of srcByRoute.get(r.id) || []) {
+    const w = s.witness as { raw: string; isnad: string; matn: string } | null;
+    if (!w || s.superseded) continue;
+    witnesses.push({ key: `${r.slug}-${s.location_id}`, slug: r.slug as string, status: r.status as string | null,
+      label: [String(s.author ?? "").split("،")[0], s.hadith_no].filter(Boolean).join(" ") || String(s.work), raw: w.raw, matn: w.matn || "" });
+  }
+  // الأوجه: الطرق مجموعة بالرفع والوقف، ومواضع الاختلاف صفوفًا
+  const statusOf = new Map(routes.map((r) => [r.slug as string, (r.status as string | null) ?? "غير محدد"]));
+  const wujuh = [...new Set(routes.map((r) => (r.status as string | null) ?? "غير محدد"))];
+  const clusterCritics = critics.filter((c) => c.target_type === "مخرج");
   const withText = routes.filter((r) => (srcByRoute.get(r.id) || []).some((s) => s.witness)).length;
 
   return (
@@ -93,7 +106,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       )}
 
       <nav className="pill-nav mt-5 flex flex-wrap gap-2">
-        {([["tree", "شجرة الطرق", Network], ["wujuh", "الرواة عن المدار", Users], ["critics", "أقوال الأئمة", Quote], ["qarain", "القرائن", Scale], ["variants", "مواضع الاختلاف", GitCompare],
+        {([["tree", "شجرة الطرق", Network], ["compare", "قارن الروايات", GitCompare], ["wujuh", "الرواة عن المدار", Users], ["critics", "أقوال الأئمة", Quote], ["qarain", "القرائن", Scale], ["variants", "مواضع الاختلاف", GitCompare],
           ["routes", "الطرق ونصوصها", RouteIcon], ["ittisal", "الاتصال والتعيين", Link2], ["issues", "مشكلات الطبعات", AlertTriangle]] as const).map(([a, t, Icon]) => (
           <a key={a} href={`#${a}`}><Icon />{t}</a>
         ))}
@@ -103,6 +116,60 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       <RouteTree routes={routes as unknown as { id: number; slug: string; status: string | null }[]} links={links}
         sources={sources as unknown as { route_id: number; author: string | null; work: string | null; hadith_no: string | null; cited_as: string | null; superseded?: boolean }[]}
         madarId={madar?.id ?? null} briefs={briefs} />
+
+      <Section id="compare" icon={GitCompare} tone="info" title="قارن الروايات">
+        <span className="text-sm font-normal text-[var(--muted)]">الحديث واحد، لكن كل راوٍ نقله بلفظه</span>
+      </Section>
+      {variants.length > 0 && (
+        <>
+          <h3 className="font-semibold mb-2">أهم مواضع الاختلاف بين الأوجه</h3>
+          <div className="grid gap-3 mb-4" style={{ gridTemplateColumns: `repeat(${wujuh.length}, minmax(0, 1fr))` }}>
+            {wujuh.map((wj) => (
+              <div key={wj} className="card wajh-col !p-3" style={{ ["--stripe" as string]: wj === "موقوف" ? "var(--warn)" : wj === "مرفوع" ? "var(--accent)" : "var(--line)" }}>
+                <div className="font-semibold mb-2"><span className={statusChip(wj)}>{wj}</span> <span className="text-xs text-[var(--muted)]">{routes.filter((r) => ((r.status as string | null) ?? "غير محدد") === wj).length} طريقًا</span></div>
+                <ol className="grid gap-1.5">
+                  {variants.map((v, i) => {
+                    const rs = (v.readings as { route: string; presence: string; value: string | null }[]).filter((x) => statusOf.get(x.route) === wj);
+                    const groups = new Map<string, string[]>();
+                    for (const x of rs) { const k = x.presence === "أثبته" ? (x.value || "أثبته") : "— لم يذكره"; groups.set(k, [...(groups.get(k) ?? []), x.route]); }
+                    const missing = [...groups.keys()].some((k) => k.startsWith("—"));
+                    const present = [...groups.keys()].some((k) => !k.startsWith("—"));
+                    return (
+                      <li key={v.id} className={`rounded-lg px-2.5 py-1.5 text-sm border ${present && missing ? "border-[#f0c9c1] bg-[#fdf1ee]" : "border-[var(--line)] bg-[#fbfaf6]"}`}>
+                        <div className="flex gap-2"><span className="text-[var(--muted)]">{i + 1}</span><span className="font-semibold">{v.description}</span></div>
+                        {groups.size === 0 ? <div className="text-xs text-[var(--muted)]">لم يُفحص في هذا الوجه</div>
+                          : [...groups.entries()].map(([k, slugs]) => (
+                            <div key={k} className="text-xs mt-0.5">
+                              <span className={k.startsWith("—") ? "text-[var(--rose)]" : "text-[var(--ink)]"}>{k}</span>{" "}
+                              {slugs.map((sl) => <a key={sl} href={`#${sl}`} className="link ms-1">{sl}</a>)}
+                            </div>
+                          ))}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {clusterCritics.length > 0 && (
+        <>
+          <h3 className="font-semibold">ماذا قال الأئمة في هذا الاختلاف؟ <span className="text-xs font-normal text-[var(--muted)]">الأقوال كما وردت، ولا نرجّح بينها</span></h3>
+          <div className="grid gap-3 md:grid-cols-3 mt-2 mb-4">
+            {clusterCritics.map((c) => (
+              <div key={c.id} className="card !p-3 flex flex-col">
+                <div className="font-semibold text-[var(--rose)]">{c.critic}</div>
+                <p className="nass !text-base flex-1">«{String(c.text_verbatim).length > 220 ? String(c.text_verbatim).slice(0, 220) + "…" : c.text_verbatim}»</p>
+                {c.reason && <div className="text-xs text-[var(--muted)]">{c.reason}</div>}
+                <div className="text-xs link mt-1">{c.work} {c.volume ? `${c.volume}/` : ""}{c.page ?? ""}</div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <h3 className="font-semibold mb-2">ضع روايتين جنبًا إلى جنب</h3>
+      <Compare ws={witnesses} />
 
       <Section id="wujuh" icon={Users} tone="info" title={<>الرواة عن {madar?.name ?? "المدار"}</>} count={studentRows.length} />
       <table className="tbl card">
