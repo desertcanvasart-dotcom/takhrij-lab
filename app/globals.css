@@ -29,7 +29,7 @@
 
 :root {
   --ink: #1d2327;
-  --muted: #6b7280;
+  --muted: #5f6670;
   --line: #e7e3da;
   --paper: #faf8f3;
   --accent: #1f5f5b;      /* أخضر مزرق: المرفوع والاعتماد */
@@ -44,9 +44,9 @@
 html { background: var(--paper); color: var(--ink); font-size: 106.25%; } /* خط ثمانية أصغر عينًا من Plex، فكُبّر الأساس قليلًا */
 body {
   font-family: "Thmanyah Serif Display", "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
-  font-size: 15px; line-height: 1.8;
+  font-size: 16px; line-height: 1.8;
 }
-.nass { font-family: "Thmanyah Serif Display", "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif; font-size: 1.12rem; line-height: 2.1; }
+.nass { font-family: "Thmanyah Serif Display", "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif; font-size: 1.25rem; line-height: 2.1; }
 .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.25rem; box-shadow: 0 1px 2px rgba(30, 30, 20, .04); }
 a.card, .card-hover { transition: border-color .15s, box-shadow .15s, transform .15s; }
 a.card:hover, .card-hover:hover { border-color: var(--accent); box-shadow: 0 4px 14px rgba(31, 95, 91, .08); }
@@ -83,9 +83,10 @@ h2.sec { display: flex; align-items: center; gap: .6rem; font-size: 1.15rem; fon
 
 /* فئات ألفاظ التقريب */
 .g-sahabi { --g: #b07d12; } .g-thiqa { --g: #1f6f5b; } .g-saduq { --g: #3b5b8c; } .g-maqbul { --g: #6a5a9c; }
-.g-majhul { --g: #7a7f87; } .g-daif { --g: #b3641d; } .g-matruk { --g: #a3324a; } .g-none { --g: #b9b4a8; }
-.rawi { color: var(--g); border-bottom: 2px dotted var(--g); cursor: pointer; text-decoration: none; }
-.rawi:hover { background: color-mix(in srgb, var(--g) 10%, transparent); border-bottom-style: solid; }
+.g-majhul { --g: #646a72; } .g-daif { --g: #a85a14; } .g-matruk { --g: #a3324a; } .g-none { --g: #5d5a52; }
+.rawi { color: var(--g); cursor: pointer; text-decoration: none; border-radius: 4px; padding: 0 .1em; font-weight: 600; }
+.rawi.g-none { font-weight: 500; }
+.rawi:hover, .rawi:focus-visible { background: color-mix(in srgb, var(--g) 12%, transparent); text-decoration: underline; text-underline-offset: 5px; outline: none; }
 .g-dot { display: inline-block; width: 9px; height: 9px; border-radius: 99px; background: var(--g); }
 .g-chip { color: var(--g); border-color: color-mix(in srgb, var(--g) 35%, white); background: color-mix(in srgb, var(--g) 8%, white); }
 .sigha { color: var(--muted); font-size: .82em; margin: 0 .35em; white-space: nowrap; }
@@ -106,3 +107,14 @@ h2.sec { display: flex; align-items: center; gap: .6rem; font-size: 1.15rem; fon
 .df-moved { background: #f6c7c0; border-radius: 4px; }
 .df-same { border-bottom: 1.5px solid #d9c89c; }
 .wajh-col { border-top: 3px solid var(--stripe, var(--line)); }
+
+/* مصفوفة الأسانيد */
+.mx { border-collapse: separate; border-spacing: 0; width: 100%; }
+.mx th { position: sticky; top: 0; background: #f6f4ee; font-size: .8rem; color: var(--muted); font-weight: 600; padding: .4rem .5rem; text-align: right; white-space: nowrap; z-index: 1; }
+.mx td { border-bottom: 1px solid var(--line); padding: .3rem .5rem; vertical-align: top; white-space: nowrap; }
+.mx tr.grp td { border-top: 2px solid #d9d3c4; }
+.mx td.odd { background: #fdecea; }
+.mx td.rep .rawi { opacity: .28; }
+.mx .ph { display: block; font-size: .72rem; color: var(--muted); line-height: 1.2; }
+.mx tr:hover td { background: #fbf8ef; }
+.mx tr:hover td.odd { background: #fadedb; }

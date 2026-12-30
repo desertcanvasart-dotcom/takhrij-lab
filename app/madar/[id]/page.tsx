@@ -8,6 +8,8 @@ import RouteTree from "./tree";
 import Compare, { type Witness } from "./compare";
 import { SubMadars, NarratorAlerts, chainsOf } from "./analysis";
 import { setUsable } from "./actions";
+import Matrix, { type MRow, type Cell } from "./matrix";
+import { Table2 } from "lucide-react";
 import { Layers, ShieldAlert, Ban } from "lucide-react";
 import { Network } from "lucide-react";
 import { mapNarrators, type Brief } from "@/lib/rijal";
@@ -98,6 +100,37 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
   const statusOf = new Map(routes.map((r) => [r.slug as string, (r.status as string | null) ?? "غير محدد"]));
   const wujuh = [...new Set(routes.map((r) => (r.status as string | null) ?? "غير محدد"))];
   const clusterCritics = critics.filter((c) => c.target_type === "مخرج");
+
+  // مصفوفة الأسانيد: من الصحابي نزولًا، ويُحاذى عمود المدار
+  const mxRaw = routes.map((r) => {
+    const chain = [...(byRoute.get(r.id) || [])].sort((a, b) => b.position - a.position).filter((l) => !l.display_name.includes("النبي"));
+    const fs = srcByRoute.get(r.id)?.find((s) => !s.superseded);
+    const phrases = new Map<number, string | null>();
+    if (fs) for (const l of links) if (l.route_id === r.id && l.location_id === fs.location_id) phrases.set(l.narrator_id, l.phrase_from_above);
+    const k = chain.findIndex((l) => l.narrator_id === madar?.id);
+    return { r, chain, k, fs, phrases };
+  });
+  const between = Math.max(0, ...mxRaw.map((x) => (x.k > 0 ? x.k - 1 : 0)));
+  const below = Math.max(0, ...mxRaw.map((x) => x.chain.length - 1 - (x.k >= 0 ? x.k : 1)));
+  const mxCols = ["الصحابي", ...Array.from({ length: between }, (_, i) => `بينهما ${i + 1}`), madar ? "المدار" : "الثاني",
+    ...Array.from({ length: below }, (_, i) => (i === 0 ? "الراوي عن المدار" : `الطبقة ${i + 1} دونه`))];
+  const cellOf = (l: L): Cell => {
+    const b = briefs[l.narrator_id];
+    const ph = l.phrase_from_above;
+    return { nid: l.narrator_id, name: l.display_name, phrase: ph ? ph.replace(/\s*\((?:مرفوع|موقوف)\)/, "") : null, rid: b?.rid ?? null, gc: gradeClass(b?.grade) };
+  };
+  const mxRows: MRow[] = mxRaw.map(({ r, chain, k, fs, phrases }) => {
+    const kk = k >= 0 ? k : Math.min(1, chain.length - 1);
+    const cells: Cell[] = Array(mxCols.length).fill(null);
+    const withPh = (l: L) => cellOf(l.phrase_from_above || !phrases.has(l.narrator_id) ? l : { ...l, phrase_from_above: phrases.get(l.narrator_id) ?? null });
+    if (chain[0]) cells[0] = withPh(chain[0]);
+    for (let i = 1; i < kk; i++) cells[i] = withPh(chain[i]);
+    if (chain[kk] && kk > 0) cells[1 + between] = withPh(chain[kk]);
+    for (let j = kk + 1; j < chain.length; j++) cells[1 + between + (j - kk)] = withPh(chain[j]);
+    return { slug: r.slug as string, status: r.status as string | null, usable: (r.usable as string | null) ?? null, cells,
+      source: fs ? [String(fs.author ?? fs.work ?? "").split("،")[0], fs.hadith_no].filter(Boolean).join(" ") : "—" };
+  });
+  const marfu = routes.filter((r) => r.status === "مرفوع").length, mawquf = routes.filter((r) => r.status === "موقوف").length;
   const withText = routes.filter((r) => (srcByRoute.get(r.id) || []).some((s) => s.witness)).length;
 
   return (
@@ -107,11 +140,13 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         {parent && <><span>/</span><Link href={`/madar/${parent.id}`} className="hover:text-[var(--accent)]">{parent.label}</Link></>}
       </div>
       <h1 className="text-2xl font-bold mt-1">{madar ? `المدار: ${madar.name}` : cluster.label}</h1>
-      <div className="mt-4 grid gap-3 grid-cols-2 md:grid-cols-4">
-        <Stat icon={RouteIcon} tone="info" value={routes.length} label="طريقًا" />
-        <Stat icon={FileCheck2} value={withText} label="لها نص من مصدرها" />
-        <Stat icon={BookMarked} tone="warn" value={sources.length} label="موضعًا في المصادر" />
-        <Stat icon={Quote} tone="rose" value={critics.length} label="قولًا للأئمة" />
+      <div className="mt-4 grid gap-3 grid-cols-2 md:grid-cols-6">
+        <a href="#matrix" className="hover:opacity-80"><Stat icon={RouteIcon} tone="info" value={routes.length} label="طريقًا" /></a>
+        <a href="#matrix" className="hover:opacity-80"><Stat icon={Table2} value={marfu} label="مرفوع" /></a>
+        <a href="#matrix" className="hover:opacity-80"><Stat icon={Table2} tone="warn" value={mawquf} label="موقوف" /></a>
+        <a href="#routes" className="hover:opacity-80"><Stat icon={FileCheck2} value={withText} label="لها نص من مصدرها" /></a>
+        <a href="#critics" className="hover:opacity-80"><Stat icon={Quote} tone="rose" value={critics.length} label="قولًا للأئمة" /></a>
+        <a href="#issues" className="hover:opacity-80"><Stat icon={AlertTriangle} tone="warn" value={issues.length} label="مشكلة في الطبعات" /></a>
       </div>
 
       {judgment && (
@@ -134,7 +169,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
 
       <nav className="pill-nav mt-5 flex flex-wrap gap-2">
         {([["tree", "شجرة الطرق", Network], ["compare", "قارن الروايات", GitCompare], ["wujuh", "الرواة عن المدار", Users], ["sub", "الاختلاف دون المدار", Layers], ["alerts", "الاختلاط والتدليس", ShieldAlert], ["critics", "أقوال الأئمة", Quote], ["qarain", "القرائن", Scale], ["variants", "مواضع الاختلاف", GitCompare],
-          ["routes", "الطرق ونصوصها", RouteIcon], ["ittisal", "الاتصال والتعيين", Link2], ["issues", "مشكلات الطبعات", AlertTriangle]] as const).map(([a, t, Icon]) => (
+          ["matrix", "مصفوفة الأسانيد", Table2], ["routes", "الطرق ونصوصها", RouteIcon], ["ittisal", "الاتصال والتعيين", Link2], ["issues", "مشكلات الطبعات", AlertTriangle]] as const).map(([a, t, Icon]) => (
           <a key={a} href={`#${a}`}><Icon />{t}</a>
         ))}
       </nav>
@@ -269,6 +304,11 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         ))}
       </div>
 
+      <Section id="matrix" icon={Table2} tone="info" title="مصفوفة الأسانيد" count={routes.length}>
+        <span className="text-sm font-normal text-[var(--muted)]">الرواة في أعمدة من الصحابي نزولًا، فيظهر موضع الاختلاف</span>
+      </Section>
+      <Matrix rows={mxRows} cols={mxCols} />
+
       <Section id="routes" icon={RouteIcon} title="الطرق ونصوصها" count={routes.length} />
       <div className="mb-3"><GradeLegend /></div>
       <div className="grid gap-3">
@@ -290,7 +330,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
                 {r.kind !== "مسندة" && <span className="chip">{r.kind}</span>}
                 {r.usable === "لا يُستشهد به" && <span className="chip chip-rose" title={r.usable_reason ?? ""}><Ban />لا يُستشهد به</span>}
                 {hasText ? <span className="chip chip-accent"><FileCheck2 />له نص</span> : <span className="chip chip-warn"><FileX2 />بلا نص بعد</span>}
-                <span className="text-sm flex-1 min-w-[18rem] leading-7"><Chain links={shown} briefs={briefs} short /></span>
+                <span className="flex-1 min-w-[18rem] leading-8"><Chain links={shown} briefs={briefs} short /></span>
               </summary>
               <div className="mt-3 grid gap-3">
                 {r.sahabi_as_named && <div className="text-sm"><span className="text-[var(--muted)]">تسمية الصحابي كما وردت: </span>{r.sahabi_as_named}</div>}
