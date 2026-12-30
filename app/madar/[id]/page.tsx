@@ -9,6 +9,8 @@ import Compare, { type Witness } from "./compare";
 import { SubMadars, NarratorAlerts, chainsOf } from "./analysis";
 import { setUsable } from "./actions";
 import Matrix, { type MRow, type Cell } from "./matrix";
+import Filters, { type FRoute } from "./filters";
+import { sighaOf } from "@/lib/sigha";
 import { Table2 } from "lucide-react";
 import { Layers, ShieldAlert, Ban } from "lucide-react";
 import { Network } from "lucide-react";
@@ -130,6 +132,20 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
     return { slug: r.slug as string, status: r.status as string | null, usable: (r.usable as string | null) ?? null, cells,
       source: fs ? [String(fs.author ?? fs.work ?? "").split("،")[0], fs.hadith_no].filter(Boolean).join(" ") : "—" };
   });
+  // بيانات التصفية
+  const fRoutes: FRoute[] = routes.map((r) => {
+    const ph: Record<number, string[]> = {};
+    for (const l of links) if (l.route_id === r.id) { const k = sighaOf(l.phrase_from_above); if (k.length) ph[l.narrator_id] = [...new Set([...(ph[l.narrator_id] ?? []), ...k])]; }
+    return { slug: r.slug as string, status: r.status as string | null, usable: (r.usable as string | null) ?? null, ph,
+      hasText: (srcByRoute.get(r.id) || []).some((s) => s.witness), nids: [...new Set((byRoute.get(r.id) || []).map((l) => l.narrator_id))] };
+  });
+  const narCount = new Map<number, { id: number; name: string; n: number }>();
+  for (const r of routes) for (const l of byRoute.get(r.id) || []) {
+    if (l.display_name.includes("النبي")) continue;
+    const c = narCount.get(l.narrator_id) ?? { id: l.narrator_id, name: l.display_name, n: 0 };
+    c.n++; narCount.set(l.narrator_id, c);
+  }
+  const fNarrators = [...narCount.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, "ar"));
   const marfu = routes.filter((r) => r.status === "مرفوع").length, mawquf = routes.filter((r) => r.status === "موقوف").length;
   const withText = routes.filter((r) => (srcByRoute.get(r.id) || []).some((s) => s.witness)).length;
 
@@ -307,9 +323,12 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       <Section id="matrix" icon={Table2} tone="info" title="مصفوفة الأسانيد" count={routes.length}>
         <span className="text-sm font-normal text-[var(--muted)]">الرواة في أعمدة من الصحابي نزولًا، فيظهر موضع الاختلاف</span>
       </Section>
-      <Matrix rows={mxRows} cols={mxCols} />
+      <Filters routes={fRoutes} narrators={fNarrators} />
+      <div className="mt-3"><Matrix rows={mxRows} cols={mxCols} /></div>
 
-      <Section id="routes" icon={RouteIcon} title="الطرق ونصوصها" count={routes.length} />
+      <Section id="routes" icon={RouteIcon} title="الطرق ونصوصها" count={routes.length}>
+        <a href="#matrix" className="text-sm font-normal link">التصفية من الشريط فوق المصفوفة</a>
+      </Section>
       <div className="mb-3"><GradeLegend /></div>
       <div className="grid gap-3">
         {routes.map((r) => {
@@ -322,7 +341,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
           if (firstLoc) for (const l of links) if (l.route_id === r.id && l.location_id === firstLoc.location_id) phrases.set(l.narrator_id, l.phrase_from_above);
           const shown = chain.map((l) => (l.phrase_from_above || !phrases.has(l.narrator_id) ? l : { ...l, phrase_from_above: phrases.get(l.narrator_id) ?? null }));
           return (
-            <details key={r.id} id={r.slug} className="card card-hover card-stripe group" style={{ ["--stripe" as string]: r.status === "موقوف" ? "var(--warn)" : "var(--accent)" }}>
+            <details key={r.id} id={r.slug} data-route={r.slug} className="card card-hover card-stripe group" style={{ ["--stripe" as string]: r.status === "موقوف" ? "var(--warn)" : "var(--accent)" }}>
               <summary className="cursor-pointer list-none flex flex-wrap items-center gap-2">
                 <ChevronDown size={16} className="text-[var(--muted)] transition-transform group-open:rotate-180" />
                 <span className="font-mono text-xs text-[var(--muted)]">{r.slug}</span>

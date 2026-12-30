@@ -1,7 +1,7 @@
 "use client";
 // مصفوفة الأسانيد: كل طريق صف، والرواة مصفوفون في أعمدة من الصحابي نزولًا، يلتقون عند عمود المدار.
 // ما خالف أكثر الطرق في عموده يُلوَّن، والمكرر من الصف السابق يُخفَّف.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export type Cell = { nid: number; name: string; phrase: string | null; rid: number | null; gc: string } | null;
 export type MRow = { slug: string; status: string | null; usable: string | null; source: string; cells: Cell[] };
@@ -10,10 +10,16 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
   const [onlyDiff, setOnlyDiff] = useState(false);
   const [hideRep, setHideRep] = useState(true);
   const [phr, setPhr] = useState(false);
-  const [st, setSt] = useState<Set<string>>(new Set(rows.map((r) => r.status ?? "—")));
+  const [st] = useState<Set<string>>(new Set(rows.map((r) => r.status ?? "—")));
+  const [only, setOnly] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    const f = (e: Event) => setOnly(new Set((e as CustomEvent<string[]>).detail));
+    window.addEventListener("routes:filter", f);
+    return () => window.removeEventListener("routes:filter", f);
+  }, []);
 
   const shown = useMemo(() => {
-    const rs = rows.filter((r) => st.has(r.status ?? "—"));
+    const rs = rows.filter((r) => st.has(r.status ?? "—") && (!only || only.has(r.slug)));
     // ترتيب يجمع المتشابه: بالأسماء من الصحابي نزولًا
     return [...rs].sort((a, b) => {
       for (let i = 0; i < cols.length; i++) {
@@ -22,7 +28,7 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
       }
       return 0;
     });
-  }, [rows, st, cols.length]);
+  }, [rows, st, only, cols.length]);
 
   // الأكثر في كل عمود
   const major = cols.map((_, i) => {
@@ -34,7 +40,6 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
     return { nid: top?.[0], uniform: c.size <= 1, clear: !!top && top[1] * 2 > filled };
   });
   const visible = cols.map((_, i) => !onlyDiff || !major[i].uniform);
-  const statuses = [...new Set(rows.map((r) => r.status ?? "—"))];
 
   const btn = (on: boolean, label: string, f: () => void) => (
     <button onClick={f} className={`chip ${on ? "chip-accent" : ""} hover:border-[var(--accent)]`}>{on ? "✓ " : ""}{label}</button>
@@ -45,8 +50,6 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
         {btn(onlyDiff, "مواضع الاختلاف فقط", () => setOnlyDiff(!onlyDiff))}
         {btn(hideRep, "خفّف المكرر", () => setHideRep(!hideRep))}
         {btn(phr, "صيغ الأداء", () => setPhr(!phr))}
-        <span className="text-[var(--muted)] ms-2">الوجه:</span>
-        {statuses.map((s) => btn(st.has(s), s, () => { const n = new Set(st); if (n.has(s)) n.delete(s); else n.add(s); setSt(n); }))}
         <span className="ms-auto text-xs text-[var(--muted)]">{shown.length} طريقًا · <span className="inline-block w-3 h-3 align-middle rounded" style={{ background: "#fdecea" }} /> يخالف أكثر الطرق في عموده (حيث للعمود أكثرية)</span>
       </div>
       <div className="overflow-auto max-h-[75vh]">
