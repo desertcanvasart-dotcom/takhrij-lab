@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { BookOpenText } from "lucide-react";
 import Nav from "./nav";
+import RawiPanel from "./rawi-panel";
 
 export const metadata: Metadata = { title: "مختبر التخريج" };
 
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </div>
         </nav>
         <main className="mx-auto max-w-6xl px-5 py-7">{children}</main>
+        <RawiPanel />
       </body>
     </html>
   );

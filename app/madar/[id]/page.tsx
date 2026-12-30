@@ -6,19 +6,31 @@ import { Users, Quote, Scale, GitCompare, Route as RouteIcon, Link2, AlertTriang
 import { Section, Stat, statusChip } from "../../ui";
 import RouteTree from "./tree";
 import { Network } from "lucide-react";
+import { mapNarrators, type Brief } from "@/lib/rijal";
+import { gradeClass } from "@/lib/grade";
+import { GradeLegend } from "../../rawi-panel";
 
 export const dynamic = "force-dynamic";
 
-function Chain({ links }: { links: L[] }) {
+/** اسم راوٍ ملوّن بلفظ التقريب؛ الضغط يفتح ترجمته في اللوحة الجانبية */
+function Rawi({ l, briefs, text }: { l: L; briefs: Record<number, Brief>; text?: string }) {
+  const b = briefs[l.narrator_id];
+  const label = text ?? (l.mention_text || l.display_name);
+  if (!b || b.rid === null) return <Link href={`/narrator/${l.narrator_id}`} className={`rawi g-${gradeClass(b?.grade)}`}>{label}</Link>;
+  return <a href={`/rawi/${b.rid}`} data-rawi={b.rid} className={`rawi g-${gradeClass(b.grade)}`}
+    title={[b.grade, b.death ? `ت ${b.death}هـ` : null].filter(Boolean).join(" · ")}>{label}</a>;
+}
+
+/** الإسناد بصيغ الأداء: الراوي [صيغته عمّن فوقه] الراوي ... */
+function Chain({ links, briefs, short }: { links: L[]; briefs: Record<number, Brief>; short?: boolean }) {
   return (
-    <span className="nass">
+    <span className={short ? "" : "nass"}>
       {links.map((l, i) => (
         <span key={i}>
-          <Link href={`/narrator/${l.narrator_id}`} className="hover:text-[var(--accent)]">
-            {l.mention_text || l.display_name}
-          </Link>
-          {l.phrase_from_above && <span className="phrase"> [{l.phrase_from_above}] </span>}
-          {i < links.length - 1 && !l.phrase_from_above && <span className="phrase"> ← </span>}
+          <Rawi l={l} briefs={briefs} text={short ? l.display_name : undefined} />
+          {i < links.length - 1 && (l.phrase_from_above
+            ? <span className="sigha"> {l.phrase_from_above.replace(/\s*\((?:مرفوع|موقوف)\)/, "")} </span>
+            : <span className="sigha"> ← </span>)}
         </span>
       ))}
     </span>
@@ -39,6 +51,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
   const { cluster, routes, links, sources, variants, critics, qarain, issues, pairs, identifications, judgment } = d;
   const routeIds = routes.map((r) => r.id as number);
   const { madar, byRoute } = computeMadar(links, routeIds);
+  const briefs: Record<number, Brief> = await mapNarrators(links).catch(() => ({}));
 
   // الرواة عن المدار
   type Row = { student: string; studentId: number; routes: string[]; status: Set<string>; naming: Set<string> };
@@ -89,7 +102,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       <Section id="tree" icon={Network} title="شجرة الطرق" count={routes.length} />
       <RouteTree routes={routes as unknown as { id: number; slug: string; status: string | null }[]} links={links}
         sources={sources as unknown as { route_id: number; author: string | null; work: string | null; hadith_no: string | null; cited_as: string | null; superseded?: boolean }[]}
-        madarId={madar?.id ?? null} />
+        madarId={madar?.id ?? null} briefs={briefs} />
 
       <Section id="wujuh" icon={Users} tone="info" title={<>الرواة عن {madar?.name ?? "المدار"}</>} count={studentRows.length} />
       <table className="tbl card">
@@ -97,7 +110,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         <tbody>
           {studentRows.map((r) => (
             <tr key={r.studentId}>
-              <td className="w-44"><Link href={`/narrator/${r.studentId}`} className="font-semibold hover:text-[var(--accent)]">{r.student}</Link></td>
+              <td className="w-44 font-semibold"><Rawi l={{ narrator_id: r.studentId, display_name: r.student } as L} briefs={briefs} text={r.student} /></td>
               <td className="w-28">{[...r.status].map((s) => <span key={s} className={statusChip(s) + " ms-1"}>{s}</span>)}</td>
               <td className="text-sm w-72">{[...r.naming].join(" · ")}</td>
               <td className="text-sm">{r.routes.map((s) => <a key={s} href={`#${s}`} className="link ms-2">{s}</a>)}</td>
@@ -152,11 +165,17 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       </div>
 
       <Section id="routes" icon={RouteIcon} title="الطرق ونصوصها" count={routes.length} />
+      <div className="mb-3"><GradeLegend /></div>
       <div className="grid gap-3">
         {routes.map((r) => {
           const chain = (byRoute.get(r.id) || []).sort((a, b) => a.position - b.position);
           const srcs = srcByRoute.get(r.id) || [];
           const hasText = srcs.some((s) => s.witness);
+          // صيغ الأداء تُحفظ مع إسناد كل مصدر؛ نأخذها من أول مصدر له إسناد مقطّع
+          const firstLoc = srcs.find((s) => !s.superseded && links.some((l) => l.route_id === r.id && l.location_id === s.location_id));
+          const phrases = new Map<number, string | null>();
+          if (firstLoc) for (const l of links) if (l.route_id === r.id && l.location_id === firstLoc.location_id) phrases.set(l.narrator_id, l.phrase_from_above);
+          const shown = chain.map((l) => (l.phrase_from_above || !phrases.has(l.narrator_id) ? l : { ...l, phrase_from_above: phrases.get(l.narrator_id) ?? null }));
           return (
             <details key={r.id} id={r.slug} className="card card-hover card-stripe group" style={{ ["--stripe" as string]: r.status === "موقوف" ? "var(--warn)" : "var(--accent)" }}>
               <summary className="cursor-pointer list-none flex flex-wrap items-center gap-2">
@@ -165,7 +184,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
                 <span className={statusChip(r.status)}>{r.status}</span>
                 {r.kind !== "مسندة" && <span className="chip">{r.kind}</span>}
                 {hasText ? <span className="chip chip-accent"><FileCheck2 />له نص</span> : <span className="chip chip-warn"><FileX2 />بلا نص بعد</span>}
-                <span className="text-sm">{chain.map((l) => l.display_name).join(" ← ")}</span>
+                <span className="text-sm flex-1 min-w-[18rem] leading-7"><Chain links={shown} briefs={briefs} short /></span>
               </summary>
               <div className="mt-3 grid gap-3">
                 {r.sahabi_as_named && <div className="text-sm"><span className="text-[var(--muted)]">تسمية الصحابي كما وردت: </span>{r.sahabi_as_named}</div>}
@@ -184,7 +203,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
                       {s.edition ? <div className="text-xs text-[var(--muted)]">{s.edition} — {s.editor} — {s.publisher} {s.year}</div>
                         : <div className="text-xs text-[var(--warn)]">إحالة الباحث: {s.cited_as} — الطبعة غير محددة</div>}
                       {s.khalid_ref && <div className="text-xs text-[var(--muted)]">يقابلها في إحالة الباحث: {s.khalid_ref}</div>}
-                      {own.length > 0 && <div className="mt-1"><Chain links={own} /></div>}
+                      {own.length > 0 && <div className="mt-1"><Chain links={own} briefs={briefs} /></div>}
                       {w && (
                         <details className="mt-1">
                           <summary className="text-xs link cursor-pointer inline-flex items-center gap-1"><ScrollText size={13} />النص كما في المصدر</summary>

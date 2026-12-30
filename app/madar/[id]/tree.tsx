@@ -1,6 +1,11 @@
+"use client";
 // شجرة الطرق: الأسانيد مدموجة من الصحابي (يمينًا) إلى المصنفين (يسارًا)، تلتقي عند المدار.
-// تُرسم على الخادم SVG خالصًا، بلا مكتبات.
+// SVG خالص بلا مكتبات. الضغط على راوٍ يُبرز الطرق المارّة به ويفتح ترجمته في اللوحة الجانبية.
+import { useRef, useState } from "react";
 import type { Link } from "@/lib/queries";
+import type { Brief } from "@/lib/rijal";
+import { gradeClass } from "@/lib/grade";
+import { GradeLegend } from "../../rawi-panel";
 
 type Route = { id: number; slug: string; status: string | null };
 type Source = { route_id: number; author: string | null; work: string | null; hadith_no: string | null; cited_as: string | null; superseded?: boolean };
@@ -11,7 +16,7 @@ type Node = {
   y?: number;
 };
 
-const COL = 142, ROW = 30, PAD = 16, LEAF_W = 230, BOX_H = 22;
+const COL = 146, ROW = 40, PAD = 18, LEAF_W = 270, BOX_H = 33;
 
 function shortName(s: string) {
   const t = s.replace(/\s*\(.*?\)\s*/g, " ").trim();
@@ -23,9 +28,14 @@ function sourceLabel(s: Source) {
   return [who, s.hadith_no].filter(Boolean).join(" ");
 }
 
-export default function RouteTree({ routes, links, sources, madarId }: {
-  routes: Route[]; links: Link[]; sources: Source[]; madarId: number | null;
+export default function RouteTree({ routes, links, sources, madarId, briefs }: {
+  routes: Route[]; links: Link[]; sources: Source[]; madarId: number | null; briefs: Record<number, Brief>;
 }) {
+  const [sel, setSel] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  return draw();
+
+  function draw() {
   const status = new Map(routes.map((r) => [r.id, r.status]));
   const slug = new Map(routes.map((r) => [r.id, r.slug]));
   const srcBy = new Map<number, Source[]>();
@@ -78,6 +88,15 @@ export default function RouteTree({ routes, links, sources, madarId }: {
   };
   const boxW = (name: string, madar: boolean) => Math.min(COL - 14, Math.max(60, shortName(name).length * 7.2 + 16)) + (madar ? 6 : 0);
 
+  // الطرق المارّة بالراوي المحدد
+  const lit = new Set<number>();
+  if (sel !== null) for (const n of all) if (n.narrator === sel) n.routes.forEach((r) => lit.add(r));
+  const on = (rs: Set<number>) => sel === null || [...rs].some((r) => lit.has(r));
+  const total = routes.filter((r) => all.some((n) => n.routes.has(r.id))).length;
+  const selName = sel !== null ? all.find((n) => n.narrator === sel)?.name : null;
+  const madarName = madarId !== null ? all.find((n) => n.narrator === madarId)?.name : null;
+  const madarCount = madarId !== null ? new Set(all.filter((n) => n.narrator === madarId).flatMap((n) => [...n.routes])).size : 0;
+
   const edges: React.ReactNode[] = [];
   const nodes: React.ReactNode[] = [];
   for (const n of all) {
@@ -88,19 +107,26 @@ export default function RouteTree({ routes, links, sources, madarId }: {
       const kx = x(k.depth), kw = boxW(k.name, k.narrator === madarId);
       const x1 = nx - w / 2, x2 = kx + kw / 2, mx = (x1 + x2) / 2;
       edges.push(<path key={n.key + ">" + k.key} d={`M${x1},${ny} C${mx},${ny} ${mx},${k.y} ${x2},${k.y}`}
-        fill="none" stroke={edgeColor(k.routes)} strokeWidth={1.2 + Math.log2(k.routes.size) * 1.1} strokeOpacity={0.75} />);
+        fill="none" stroke={edgeColor(k.routes)} strokeWidth={1.2 + Math.log2(k.routes.size) * 1.1}
+        strokeOpacity={on(k.routes) ? (sel !== null ? 0.95 : 0.75) : 0.1} style={{ transition: "stroke-opacity .2s" }} />);
     }
+    const b = briefs[n.narrator];
+    const gc = gradeClass(b?.grade);
+    const picked = sel === n.narrator;
+    const sub = [b?.death ? `ت ${b.death}` : null, b?.grade ? b.grade.split(" ").slice(0, 2).join(" ") : null].filter(Boolean).join(" · ");
     nodes.push(
-      <a key={n.key} href={`/narrator/${n.narrator}`}>
-        <title>{`${n.name} — ${n.routes.size} طريقًا`}</title>
-        <rect x={nx - w / 2} y={ny - BOX_H / 2} width={w} height={BOX_H} rx={7}
-          fill={isMadar ? "var(--accent)" : "#fff"} stroke={isMadar ? "var(--accent)" : "var(--line)"} />
-        <text x={nx} y={ny + 4.5} textAnchor="middle" fontSize={12} fontWeight={isMadar ? 700 : 500}
+      <g key={n.key} className={`g-${gc}`} style={{ cursor: "pointer", opacity: on(n.routes) ? 1 : 0.25, transition: "opacity .2s" }}
+        onClick={() => { const nv = picked ? null : n.narrator; setSel(nv); if (nv !== null && b?.rid) window.dispatchEvent(new CustomEvent("rawi:open", { detail: b.rid })); }}>
+        <title>{`${n.name} — ${n.routes.size} طريقًا${b?.grade ? " — " + b.grade : ""}`}</title>
+        <rect x={nx - w / 2} y={ny - BOX_H / 2} width={w} height={BOX_H} rx={8}
+          fill={isMadar ? "var(--accent)" : "#fff"} stroke={picked ? "#e8b04a" : isMadar ? "var(--accent)" : "var(--g)"} strokeWidth={picked ? 3 : 1.4} />
+        <text x={nx} y={ny + (sub ? -1 : 4.5)} textAnchor="middle" fontSize={12} fontWeight={isMadar ? 700 : 600}
           fill={isMadar ? "#fff" : "var(--ink)"} direction="rtl">{shortName(n.name)}</text>
+        {sub && <text x={nx} y={ny + 12} textAnchor="middle" fontSize={9.5} fill={isMadar ? "#dfeeea" : "var(--g)"} direction="rtl">{sub}</text>}
         {n.routes.size > 1 && (
           <text x={nx + w / 2 - 2} y={ny - BOX_H / 2 - 3} textAnchor="end" fontSize={10} fill="var(--muted)">{n.routes.size}</text>
         )}
-      </a>,
+      </g>,
     );
   }
 
@@ -117,7 +143,7 @@ export default function RouteTree({ routes, links, sources, madarId }: {
       const st = lf.slugs.map((s) => [...slug.entries()].find(([, v]) => v === s)?.[0]).map((id) => status.get(id!));
       const color = st[0] === "موقوف" ? "var(--warn)" : st[0] === "مرفوع" ? "var(--accent)" : "#9aa1a9";
       leaves.push(
-        <g key={n.key + "#" + lf.slugs.join()}>
+        <g key={n.key + "#" + lf.slugs.join()} style={{ opacity: on(new Set([...n.routes].filter((id) => lf.slugs.includes(slug.get(id)!)))) ? 1 : 0.2 }}>
           <path d={`M${nx},${n.y} C${(nx + lx) / 2},${n.y} ${(nx + lx) / 2},${ly} ${lx},${ly}`} fill="none" stroke={color} strokeWidth={1} strokeOpacity={0.5} strokeDasharray="3 3" />
           <a href={`#${lf.slugs[0]}`}>
             <title>{`${lf.slugs.join("، ")}: ${lf.label}`}</title>
@@ -132,21 +158,41 @@ export default function RouteTree({ routes, links, sources, madarId }: {
   };
   [...roots.values()].sort((a, b) => b.routes.size - a.routes.size).forEach(walk);
 
+  const saveSvg = () => {
+    const el = svgRef.current; if (!el) return;
+    const blob = new Blob([new XMLSerializer().serializeToString(el)], { type: "image/svg+xml" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "شجرة-الطرق.svg"; a.click();
+  };
+
   return (
-    <div className="card p-0 overflow-x-auto" style={{ background: "#fffdf8" }}>
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: "block", minWidth: width }}
+    <div className="card p-0" style={{ background: "#fffdf8" }}>
+      <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-[var(--line)] text-sm">
+        {madarId !== null && <button onClick={() => setSel(sel === madarId ? null : madarId)} className={`chip ${sel === madarId ? "chip-accent" : ""} hover:border-[var(--accent)]`}>أين تجتمع الطرق؟</button>}
+        {sel !== null && <button onClick={() => setSel(null)} className="chip hover:border-[var(--accent)]">إلغاء التحديد</button>}
+        <button onClick={saveSvg} className="chip hover:border-[var(--accent)]">احفظ صورة</button>
+        <span className="text-[var(--muted)]">
+          {sel === null ? <>{total} طريقًا · اضغط على راوٍ لتبرز طرقه وتفتح ترجمته</>
+            : sel === madarId ? <>تجتمع <b className="text-[var(--accent)]">{madarCount}</b> من {total} طريقًا عند <b>{madarName}</b></>
+            : <>يمرّ بـ<b>{selName}</b> <b className="text-[var(--accent)]">{lit.size}</b> من {total} طريقًا</>}
+        </span>
+      </div>
+      <div className="overflow-x-auto">
+      <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: "block", minWidth: width }}
         fontFamily="Thmanyah Serif Display, IBM Plex Sans Arabic, sans-serif">
         {edges}
         {leaves}
         {nodes}
       </svg>
+      </div>
       <div className="flex flex-wrap gap-4 items-center text-xs text-[var(--muted)] px-4 py-2 border-t border-[var(--line)]">
         <span className="inline-flex items-center gap-1"><span className="inline-block w-6 h-[3px] rounded" style={{ background: "var(--accent)" }} />مرفوع</span>
         <span className="inline-flex items-center gap-1"><span className="inline-block w-6 h-[3px] rounded" style={{ background: "var(--warn)" }} />موقوف</span>
         <span className="inline-flex items-center gap-1"><span className="inline-block w-6 h-[3px] rounded" style={{ background: "#9aa1a9" }} />فرع فيه الوجهان</span>
         <span className="inline-flex items-center gap-1"><span className="inline-block w-4 h-3 rounded" style={{ background: "var(--accent)" }} />المدار</span>
-        <span>سُمك الخط بعدد الطرق · الرقم فوق الراوي عدد طرقه · من الصحابي يمينًا إلى المصادر يسارًا · الضغط على راوٍ يفتح ترجمته، وعلى مصدر ينقلك إلى طريقه</span>
+        <span>سُمك الخط بعدد الطرق · الرقم فوق الراوي عدد طرقه · من الصحابي يمينًا إلى المصادر يسارًا · الضغط على مصدر ينقلك إلى طريقه</span>
       </div>
+      <div className="px-4 py-2 border-t border-[var(--line)]"><GradeLegend /></div>
     </div>
   );
+  }
 }

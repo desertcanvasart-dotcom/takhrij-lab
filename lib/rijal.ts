@@ -2,6 +2,7 @@
 // تُحمَّل القاعدة مرة واحدة في ذاكرة الخادم (نحو 70 ألف صورة اسم و145 ألف صلة شيخ/تلميذ).
 import { sql } from "./db";
 import { norm } from "./arabic";
+import { deathYear, gradeFromText, tabaqaFromText } from "./grade";
 
 export function canon(s: string): string {
   let t = norm(s);
@@ -11,7 +12,7 @@ export function canon(s: string): string {
   return t.trim();
 }
 
-type N = { id: number; nasab: string; kunyas: string[]; nisbas: string[]; grade: string | null; tabaqa: string | null };
+type N = { id: number; nasab: string; kunyas: string[]; nisbas: string[]; grade: string | null; tabaqa: string | null; death: number | null };
 export type Ranked = { id: number; score: number; evidence: string[] }[];
 
 class Rijal {
@@ -32,8 +33,12 @@ class Rijal {
   }
 
   async load() {
-    const ns = await sql`select id, nasab, kunyas, nisbas, grade, tabaqa from takhrij.rijal_narrators`;
-    for (const r of ns) this.n.set(r.id, { id: r.id, nasab: r.nasab ?? "", kunyas: r.kunyas ?? [], nisbas: r.nisbas ?? [], grade: r.grade, tabaqa: r.tabaqa });
+    const ns = await sql`select id, nasab, kunyas, nisbas, grade, tabaqa, taqrib_text from takhrij.rijal_narrators`;
+    for (const r of ns) {
+      const tabaqa = r.tabaqa || tabaqaFromText(r.taqrib_text);
+      const grade = r.grade || gradeFromText(r.taqrib_text);
+      this.n.set(r.id, { id: r.id, nasab: r.nasab ?? "", kunyas: r.kunyas ?? [], nisbas: r.nisbas ?? [], grade, tabaqa, death: deathYear(r.taqrib_text, tabaqa) });
+    }
     const al = await sql`select narrator_id, form from takhrij.rijal_aliases`;
     for (const a of al) this.addForm(a.narrator_id, canon(a.form));
     for (const r of this.n.values()) for (const part of r.nasab.split(" بن ").slice(1, 3)) this.addForm(r.id, "ابن " + canon(part));
@@ -162,4 +167,56 @@ export async function identifyChain(chain: { phrase: string | null; name: string
     }
   });
   return out;
+}
+
+export type Brief = { rid: number | null; grade: string | null; death: number | null; tabaqa: string | null };
+
+/** يربط رواة الباحث (جدول narrators) بتراجم قاعدة الرواة: يعرّف كل إسناد موحَّد ويأخذ الأكثر تكرارًا من التعريفات المؤكدة */
+export async function mapNarrators(links: { route_id: number; location_id: number | null; position: number; narrator_id: number; display_name: string }[]) {
+  const R = await getRijal();
+  const byRoute = new Map<number, typeof links>();
+  for (const l of links) if (l.location_id === null) byRoute.set(l.route_id, [...(byRoute.get(l.route_id) ?? []), l]);
+  const votes = new Map<number, Map<number, number>>();
+  for (const chain of byRoute.values()) {
+    chain.sort((a, b) => a.position - b.position);
+    const ids = await identifyChain(chain.map((l) => ({ phrase: null, name: l.display_name.includes("النبي") ? "ﷺ" : l.display_name.replace(/\s*\(.*?\)/g, "") })));
+    chain.forEach((l, i) => {
+      const x = ids[i];
+      if (!x || !x.confirmed) return;
+      const m = votes.get(l.narrator_id) ?? new Map<number, number>();
+      m.set(x.id, (m.get(x.id) ?? 0) + 1);
+      votes.set(l.narrator_id, m);
+    });
+  }
+  // لا يُقبل التعريف إلا إذا وافق اسمَ الراوي عند الباحث: صورة من صور اسمه، أو بداية نسبه (فلان بن فلان)
+  const names = new Map(links.map((l) => [l.narrator_id, l.display_name]));
+  const agrees = (rid: number, display: string) => {
+    const d = canon(display.replace(/\s*\(.*?\)/g, ""));
+    const fs = R.forms.get(rid);
+    if (fs?.has(d)) return true;
+    const toks = d.split(" ");
+    const nasab = canon(R.info(rid)?.nasab ?? "");
+    for (let k = Math.min(toks.length, 5); k >= 3; k--) {
+      const part = toks.slice(0, k).join(" ");
+      if (part.includes(" بن ") && (nasab.startsWith(part) || fs?.has(part))) return true;
+    }
+    // «أبو حاجب سوادة بن عاصم»: الكنية ثم الاسم
+    const kun = d.match(/^ابو \S+ (.+ بن \S+)/);
+    return !!kun && nasab.startsWith(kun[1]);
+  };
+  const sahaba = new Set((await sql`select id from takhrij.narrators where is_sahabi`).map((r) => r.id as number));
+  const out: Record<number, Brief> = {};
+  for (const [nid, m] of votes) {
+    const rid = [...m.entries()].sort((a, b) => b[1] - a[1]).map(([r]) => r).find((r) => agrees(r, names.get(nid) ?? ""));
+    if (!rid) continue;
+    const inf = R.info(rid)!;
+    out[nid] = { rid, grade: sahaba.has(nid) ? "صحابي" : inf.grade, death: inf.death, tabaqa: inf.tabaqa };
+  }
+  for (const nid of sahaba) if (names.has(nid) && !out[nid]) out[nid] = { rid: null, grade: "صحابي", death: null, tabaqa: null };
+  return out;
+}
+
+export async function briefOf(rid: number): Promise<Brief | null> {
+  const inf = (await getRijal()).info(rid);
+  return inf ? { rid, grade: inf.grade, death: inf.death, tabaqa: inf.tabaqa } : null;
 }

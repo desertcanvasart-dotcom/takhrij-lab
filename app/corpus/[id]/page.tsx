@@ -4,6 +4,8 @@ import { ArrowRight, ArrowLeft, Library, BookOpen, GitBranch } from "lucide-reac
 import { getRecord } from "@/lib/search";
 import { identifyChain } from "@/lib/rijal";
 import { PageTitle, Section, gradeChip } from "../../ui";
+import { gradeClass } from "@/lib/grade";
+import { GradeLegend } from "../../rawi-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -31,10 +33,25 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
       <div className="card" style={{ background: "#fffdf7" }}><p className="nass whitespace-pre-wrap text-lg">{rec.raw}</p></div>
 
       <Section icon={GitBranch} tone="info" title="الأسانيد كما قطّعتها الأداة" count={segs.length} />
-      <p className="text-sm text-[var(--muted)] mb-2">تقطيع آلي للمراجعة؛ قد يخطئ في المقرونين والتحويل وحدّ المتن.</p>
+      <p className="text-sm text-[var(--muted)] mb-1">تقطيع آلي للمراجعة؛ قد يخطئ في المقرونين والتحويل وحدّ المتن.</p>
+      <div className="mb-3"><GradeLegend /></div>
       <div className="grid gap-3">
         {segs.map((s, si) => (
           <div key={s.id as number} className="card">
+            <p className="nass mb-2">
+              {(s.chain as { phrase: string | null; name: string }[]).map((l, i) => {
+                const id = idents[si]?.[i];
+                return (
+                  <span key={i}>
+                    {i > 0 && <span className="sigha">{l.phrase && l.phrase !== "—" ? l.phrase : "←"}</span>}
+                    {l.name === "ح" ? <span className="chip">تحويل</span>
+                      : id && id.confirmed ? <a href={`/rawi/${id.id}`} data-rawi={id.id} className={`rawi g-${gradeClass(id.grade)}`}>{l.name}</a>
+                      : <span>{l.name}</span>}
+                  </span>
+                );
+              })}
+            </p>
+            <details><summary className="text-xs link cursor-pointer">جدول التعريف والأدلة</summary>
             <table className="tbl">
               <thead><tr><th className="w-24">الصيغة</th><th>الراوي كما ورد</th><th>من هو (اقتراح الأداة)</th><th>حكم التقريب</th></tr></thead>
               <tbody>
@@ -46,7 +63,7 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
                       <td className="nass">{l.name === "ح" ? "— تحويل —" : l.name}</td>
                       <td className="text-sm">
                         {id ? <>
-                          <Link href={`/rawi/${id.id}`} className={id.confirmed ? "link" : "text-[var(--muted)] hover:underline"}>{id.label}</Link>
+                          <a href={`/rawi/${id.id}`} data-rawi={id.id} className={id.confirmed ? "link" : "text-[var(--muted)] hover:underline"}>{id.label}</a>
                           {!id.confirmed && <span className="chip ms-1">غير مؤكد</span>}
                           {id.evidence.length > 0 && <div className="text-xs text-[var(--muted)]">{id.evidence.join(" · ")}</div>}
                           {id.alternatives > 0 && <div className="text-xs text-[var(--warn)]">{id.alternatives} مرشح آخر</div>}
@@ -58,6 +75,7 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
                 })}
               </tbody>
             </table>
+            </details>
             {s.matn && <p className="nass mt-2"><span className="phrase">المتن: </span>{s.matn as string}</p>}
           </div>
         ))}

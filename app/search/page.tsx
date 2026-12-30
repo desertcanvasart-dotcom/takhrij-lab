@@ -2,7 +2,9 @@ import Link from "next/link";
 import { Search, FileText, GitBranch, Layers, Library, Lightbulb, BookMarked, ExternalLink } from "lucide-react";
 import { searchRoutes, type Hit } from "@/lib/search";
 import { identifyChain } from "@/lib/rijal";
-import { PageTitle, Section, Stat, gradeChip } from "../ui";
+import { PageTitle, Section, Stat } from "../ui";
+import { gradeClass } from "@/lib/grade";
+import { GradeLegend } from "../rawi-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -21,14 +23,13 @@ function Chain({ chain, ident }: { chain: Hit["chain"]; ident?: Ident }) {
         const id = ident?.[i];
         return (
           <span key={i}>
-            {i > 0 && <span className="phrase"> {l.phrase && l.phrase !== "—" ? l.phrase : "←"} </span>}
+            {i > 0 && <span className="sigha">{l.phrase && l.phrase !== "—" ? l.phrase : "←"}</span>}
             {l.name === "ح" ? <span className="chip">تحويل</span>
               : id && id.confirmed ? (
-                <Link href={`/rawi/${id.id}`} className="font-semibold hover:text-[var(--accent)] border-b border-dotted border-[var(--muted)]"
+                <a href={`/rawi/${id.id}`} data-rawi={id.id} className={`font-semibold rawi g-${gradeClass(id.grade)}`}
                   title={`${id.label}${id.grade ? " — " + id.grade : ""}${id.evidence.length ? "\n" + id.evidence.join("\n") : ""}${id.alternatives ? `\n(${id.alternatives} مرشح آخر)` : ""}`}>
                   {l.name}
-                  {id.grade && <sup className={gradeChip(id.grade) + " ms-1 !text-[0.65rem] !px-1.5 !py-0"}>{id.grade.split(" ")[0]}</sup>}
-                </Link>)
+                </a>)
               : <span className="font-semibold">{l.name}</span>}
           </span>
         );
@@ -104,6 +105,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             {res.hits.length === 0 ? "لم يُعثر على شيء. جرّب لفظًا آخر للحديث، أو كلمات أقل."
               : "إن فاتك طريق تعرفه فجرّب لفظًا آخر من ألفاظ الحديث؛ فالبحث يتأثر باللفظ."}
           </p>
+          {res.hits.length > 0 && <div className="mt-2"><GradeLegend /></div>}
 
           {[...byBook.entries()].map(([bid, hs]) => (
             <section key={bid}>
