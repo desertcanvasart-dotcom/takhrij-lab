@@ -4,6 +4,8 @@ import { computeMadar, getMadar, type Link as L } from "@/lib/queries";
 import { Users, Quote, Scale, GitCompare, Route as RouteIcon, Link2, AlertTriangle, Gavel, ArrowRight,
   FileCheck2, FileX2, BookMarked, ChevronDown, ScrollText } from "lucide-react";
 import { Section, Stat, statusChip } from "../../ui";
+import RouteTree from "./tree";
+import { Network } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -78,11 +80,16 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       )}
 
       <nav className="pill-nav mt-5 flex flex-wrap gap-2">
-        {([["wujuh", "الرواة عن المدار", Users], ["critics", "أقوال الأئمة", Quote], ["qarain", "القرائن", Scale], ["variants", "مواضع الاختلاف", GitCompare],
+        {([["tree", "شجرة الطرق", Network], ["wujuh", "الرواة عن المدار", Users], ["critics", "أقوال الأئمة", Quote], ["qarain", "القرائن", Scale], ["variants", "مواضع الاختلاف", GitCompare],
           ["routes", "الطرق ونصوصها", RouteIcon], ["ittisal", "الاتصال والتعيين", Link2], ["issues", "مشكلات الطبعات", AlertTriangle]] as const).map(([a, t, Icon]) => (
           <a key={a} href={`#${a}`}><Icon />{t}</a>
         ))}
       </nav>
+
+      <Section id="tree" icon={Network} title="شجرة الطرق" count={routes.length} />
+      <RouteTree routes={routes as unknown as { id: number; slug: string; status: string | null }[]} links={links}
+        sources={sources as unknown as { route_id: number; author: string | null; work: string | null; hadith_no: string | null; cited_as: string | null; superseded?: boolean }[]}
+        madarId={madar?.id ?? null} />
 
       <Section id="wujuh" icon={Users} tone="info" title={<>الرواة عن {madar?.name ?? "المدار"}</>} count={studentRows.length} />
       <table className="tbl card">
