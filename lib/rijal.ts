@@ -12,7 +12,23 @@ export function canon(s: string): string {
   return t.trim();
 }
 
-type N = { id: number; nasab: string; kunyas: string[]; nisbas: string[]; grade: string | null; tabaqa: string | null; death: number | null };
+/** عبارات التقريب في الاختلاط والتغير والتدليس، كما وردت */
+function flagsOf(text: string | null): string[] {
+  if (!text) return [];
+  const w = text.split(/\s+/);
+  const out: string[] = [];
+  const STOPW = /^(?:من|مات|ع|خ|م|د|ت|س|ق|4)$/;
+  w.forEach((x, i) => {
+    if (!/اختلط|اختلاط|تغي[ّ]?ر|يدلس|دلس|مدلس|التدليس/.test(x)) return;
+    let a = i; while (a > 0 && i - a < 4 && !/^(?:ثقة|صدوق|ضعيف|مقبول|لين|إمام|حافظ)$/.test(w[a])) a--;
+    let b = i + 1; while (b < w.length && b - i < 6 && !(STOPW.test(w[b]) && /^(?:من|مات)$/.test(w[b]))) b++;
+    const t = w.slice(a, b).join(" ").replace(/[،.]+$/, "").replace(/^.*?الطبقة \S+ /, "");
+    if (!out.some((o) => o.includes(t) || t.includes(o))) out.push(t);
+  });
+  return out;
+}
+
+type N = { id: number; nasab: string; kunyas: string[]; nisbas: string[]; grade: string | null; tabaqa: string | null; death: number | null; flags: string[] };
 export type Ranked = { id: number; score: number; evidence: string[] }[];
 
 class Rijal {
@@ -37,7 +53,7 @@ class Rijal {
     for (const r of ns) {
       const tabaqa = r.tabaqa || tabaqaFromText(r.taqrib_text);
       const grade = r.grade || gradeFromText(r.taqrib_text);
-      this.n.set(r.id, { id: r.id, nasab: r.nasab ?? "", kunyas: r.kunyas ?? [], nisbas: r.nisbas ?? [], grade, tabaqa, death: deathYear(r.taqrib_text, tabaqa) });
+      this.n.set(r.id, { id: r.id, nasab: r.nasab ?? "", kunyas: r.kunyas ?? [], nisbas: r.nisbas ?? [], grade, tabaqa, death: deathYear(r.taqrib_text, tabaqa), flags: flagsOf(r.taqrib_text) });
     }
     const al = await sql`select narrator_id, form from takhrij.rijal_aliases`;
     for (const a of al) this.addForm(a.narrator_id, canon(a.form));
@@ -169,7 +185,7 @@ export async function identifyChain(chain: { phrase: string | null; name: string
   return out;
 }
 
-export type Brief = { rid: number | null; grade: string | null; death: number | null; tabaqa: string | null };
+export type Brief = { rid: number | null; grade: string | null; death: number | null; tabaqa: string | null; nisba?: string | null; flags?: string[] };
 
 /** يربط رواة الباحث (جدول narrators) بتراجم قاعدة الرواة: يعرّف كل إسناد موحَّد ويأخذ الأكثر تكرارًا من التعريفات المؤكدة */
 export async function mapNarrators(links: { route_id: number; location_id: number | null; position: number; narrator_id: number; display_name: string }[]) {
@@ -210,7 +226,7 @@ export async function mapNarrators(links: { route_id: number; location_id: numbe
     const rid = [...m.entries()].sort((a, b) => b[1] - a[1]).map(([r]) => r).find((r) => agrees(r, names.get(nid) ?? ""));
     if (!rid) continue;
     const inf = R.info(rid)!;
-    out[nid] = { rid, grade: sahaba.has(nid) ? "صحابي" : inf.grade, death: inf.death, tabaqa: inf.tabaqa };
+    out[nid] = { rid, grade: sahaba.has(nid) ? "صحابي" : inf.grade, death: inf.death, tabaqa: inf.tabaqa, nisba: inf.nisbas.slice(-1)[0] ?? null, flags: inf.flags };
   }
   for (const nid of sahaba) if (names.has(nid) && !out[nid]) out[nid] = { rid: null, grade: "صحابي", death: null, tabaqa: null };
   return out;

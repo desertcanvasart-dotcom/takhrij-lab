@@ -20,7 +20,7 @@ export async function getHadith(id: number) {
   const [h] = await sql`select * from hadiths where id = ${id}`;
   if (!h) return null;
   const madars = await sql`
-    select c.id, c.slug, c.label, n.display_name as sahabi,
+    select c.id, c.slug, c.label, n.display_name as sahabi, (to_jsonb(c)->>'parent_id')::int as parent_id,
       (select count(*) from routes r where r.cluster_id = c.id)::int as routes,
       (select count(distinct r.id) from routes r join route_sources rs on rs.route_id = r.id
          join witnesses w on w.location_id = rs.location_id where r.cluster_id = c.id)::int as with_text,
@@ -33,13 +33,22 @@ export async function getHadith(id: number) {
 
 /** كل ما يلزم صفحة المدار */
 export async function getMadar(cid: number) {
-  const [cluster] = await sql`select c.*, h.title as hadith_title from clusters c join hadiths h on h.id = c.hadith_id where c.id = ${cid}`;
+  const [cluster] = await sql`select c.*, (to_jsonb(c)->>'parent_id')::int as parent_id, (to_jsonb(c)->>'madar_narrator_id')::int as madar_narrator_id,
+    h.title as hadith_title from clusters c join hadiths h on h.id = c.hadith_id where c.id = ${cid}`;
   if (!cluster) return null;
+  // المدار وما تحته من مدارات فرعية (parent_id يُقرأ عبر to_jsonb فلا يفشل الاستعلام قبل ترحيل 009)
+  const tree = await sql`select id, label, slug, (to_jsonb(c)->>'parent_id')::int as parent_id,
+      (select count(*) from routes r where r.cluster_id = c.id)::int as routes from clusters c where c.hadith_id = ${cluster.hadith_id}`;
+  const ids = [cid];
+  for (let k = 0; k < ids.length; k++) for (const c of tree) if (c.parent_id === ids[k] && !ids.includes(c.id)) ids.push(c.id);
+  const children = tree.filter((c) => c.parent_id === cid);
+  const parent = cluster.parent_id ? tree.find((c) => c.id === cluster.parent_id) ?? null : null;
 
   const routes = await sql`
-    select r.id, r.slug, r.status, r.kind, r.sahabi_as_named, r.wording, r.note,
+    select r.id, r.slug, r.status, r.kind, r.sahabi_as_named, r.wording, r.note, r.cluster_id,
+      to_jsonb(r)->>'usable' as usable, to_jsonb(r)->>'usable_reason' as usable_reason,
       (select verdict_text from judgments j where j.target_type = 'طريق' and j.target_id = r.id order by created_at desc limit 1) as verdict
-    from routes r where r.cluster_id = ${cid} order by r.slug`;
+    from routes r where r.cluster_id = any(${ids}) order by r.slug`;
   const routeIds = routes.map((r) => r.id as number);
 
   const links = (await sql`
@@ -49,8 +58,9 @@ export async function getMadar(cid: number) {
 
   const sources = await sql`
     select rs.route_id, lo.id as location_id, lo.cited_as, lo.volume, lo.page, lo.hadith_no, lo.image_ref,
-      w.title as work, w.author, w.author_death, e.label as edition, e.editor, e.publisher, e.year,
-      rs.via_text, vw.title as via_work,
+      w.title as work, w.author, w.author_death, coalesce((to_jsonb(w)->>'sort_group')::int, 2) as sort_group,
+      e.label as edition, e.editor, e.publisher, e.year,
+      rs.via_text, vw.title as via_work, vw.author_death as via_death,
       exists(select 1 from location_links ll where ll.a = lo.id) as superseded,
       (select string_agg(o.cited_as, '، ') from location_links ll join locations o on o.id = ll.a where ll.b = lo.id) as khalid_ref,
       (select json_build_object('raw', wi.raw_text, 'isnad', wi.isnad_text, 'matn', wi.matn_text)
@@ -58,14 +68,14 @@ export async function getMadar(cid: number) {
     from route_sources rs join locations lo on lo.id = rs.location_id join works w on w.id = lo.work_id
     left join editions e on e.id = lo.edition_id left join works vw on vw.id = rs.via_work_id
     where rs.route_id = any(${routeIds})
-    order by rs.route_id, (lo.edition_id is null), w.author_death nulls last`;
+    order by rs.route_id, coalesce((to_jsonb(w)->>'sort_group')::int, 2), coalesce(vw.author_death, w.author_death) nulls last, w.author_death nulls last, (lo.edition_id is null)`;
 
   const variants = await sql`
     select v.id, v.place, v.description,
       coalesce(json_agg(json_build_object('route', r.slug, 'presence', vr.presence, 'value', vr.value) order by r.slug)
                filter (where r.id is not null), '[]') as readings
     from variant_points v left join variant_readings vr on vr.variant_point_id = v.id left join routes r on r.id = vr.route_id
-    where v.cluster_id = ${cid} group by v.id order by v.id`;
+    where v.cluster_id = any(${ids}) group by v.id order by v.id`;
 
   const locIds = sources.map((s) => s.location_id as number);
   const critics = await sql`
@@ -75,12 +85,12 @@ export async function getMadar(cid: number) {
            when c.target_type = 'راو' then (select display_name from narrators where id = c.target_id) end as target_label
     from critic_statements c left join locations lo on lo.id = c.location_id left join works w on w.id = lo.work_id
     where c.location_id is not null and (
-      (c.target_type = 'مخرج' and c.target_id = ${cid})
+      (c.target_type = 'مخرج' and c.target_id = any(${ids}))
       or (c.target_type = 'طريق' and c.target_id = any(${routeIds}))
       or (c.target_type in ('لفظة','راو','حديث') and c.location_id = any(${locIds})))
     order by c.id`;
 
-  const qarain = await sql`select * from qarain where cluster_id = ${cid} order by id`;
+  const qarain = await sql`select * from qarain where cluster_id = any(${ids}) order by id`;
   const issues = await sql`
     select distinct ei.id, ei.kind, ei.evidence, w.title as work, w.author
     from edition_issues ei join locations lo on lo.id = ei.location_id join works w on w.id = lo.work_id
@@ -94,10 +104,12 @@ export async function getMadar(cid: number) {
   const identifications = await sql`
     select distinct on (l.route_id, i.evidence) r.slug as route, l.mention_text, n.display_name as candidate, i.evidence_kind, i.evidence, i.strength, i.status
     from identifications i join route_links l on l.id = i.route_link_id join routes r on r.id = l.route_id
-    join narrators n on n.id = i.candidate_id where r.cluster_id = ${cid}`;
+    join narrators n on n.id = i.candidate_id where r.cluster_id = any(${ids})`;
   const [judgment] = await sql`select * from judgments where target_type = 'مخرج' and target_id = ${cid} order by created_at desc limit 1`;
 
-  return { cluster, routes, links, sources, variants, critics, qarain, issues, pairs, identifications, judgment };
+  const ikhtilatStudents = await sql`select narrator_id, student_id, timing, source, heard_year, heard_place from ikhtilat_students
+    where narrator_id = any(${narratorIds})`;
+  return { cluster, parent, children, routes, links, sources, variants, critics, qarain, issues, pairs, identifications, judgment, ikhtilatStudents };
 }
 
 /** المدار: أعمق راوٍ مشترك بين أكثر الطرق (دون الصحابي) */

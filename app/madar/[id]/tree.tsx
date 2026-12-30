@@ -7,7 +7,7 @@ import type { Brief } from "@/lib/rijal";
 import { gradeClass } from "@/lib/grade";
 import { GradeLegend } from "../../rawi-panel";
 
-type Route = { id: number; slug: string; status: string | null };
+type Route = { id: number; slug: string; status: string | null; usable?: string | null };
 type Source = { route_id: number; author: string | null; work: string | null; hadith_no: string | null; cited_as: string | null; superseded?: boolean };
 
 type Node = {
@@ -32,6 +32,9 @@ export default function RouteTree({ routes, links, sources, madarId, briefs }: {
   routes: Route[]; links: Link[]; sources: Source[]; madarId: number | null; briefs: Record<number, Brief>;
 }) {
   const [sel, setSel] = useState<number | null>(null);
+  const [hideWeak, setHideWeak] = useState(false);
+  const weakCount = routes.filter((r) => r.usable === "لا يُستشهد به").length;
+  if (hideWeak) routes = routes.filter((r) => r.usable !== "لا يُستشهد به");
   const svgRef = useRef<SVGSVGElement>(null);
   return draw();
 
@@ -140,8 +143,10 @@ export default function RouteTree({ routes, links, sources, madarId, briefs }: {
       const ly = PAD + (r2++) * ROW + ROW / 2;
       const nx = x(n.depth) - boxW(n.name, n.narrator === madarId) / 2;
       const lx = x(maxDepth) - COL / 2 - 8;
-      const st = lf.slugs.map((s) => [...slug.entries()].find(([, v]) => v === s)?.[0]).map((id) => status.get(id!));
-      const color = st[0] === "موقوف" ? "var(--warn)" : st[0] === "مرفوع" ? "var(--accent)" : "#9aa1a9";
+      const rid = lf.slugs.map((s) => [...slug.entries()].find(([, v]) => v === s)?.[0])[0];
+      const st = [status.get(rid!)];
+      const weak = routes.find((x) => x.id === rid)?.usable === "لا يُستشهد به";
+      const color = weak ? "#b9b4a8" : st[0] === "موقوف" ? "var(--warn)" : st[0] === "مرفوع" ? "var(--accent)" : "#9aa1a9";
       leaves.push(
         <g key={n.key + "#" + lf.slugs.join()} style={{ opacity: on(new Set([...n.routes].filter((id) => lf.slugs.includes(slug.get(id)!)))) ? 1 : 0.2 }}>
           <path d={`M${nx},${n.y} C${(nx + lx) / 2},${n.y} ${(nx + lx) / 2},${ly} ${lx},${ly}`} fill="none" stroke={color} strokeWidth={1} strokeOpacity={0.5} strokeDasharray="3 3" />
@@ -149,7 +154,7 @@ export default function RouteTree({ routes, links, sources, madarId, briefs }: {
             <title>{`${lf.slugs.join("، ")}: ${lf.label}`}</title>
             <circle cx={lx} cy={ly} r={3.5} fill={color} />
             <text x={lx - 8} y={ly + 4} textAnchor="start" direction="rtl" fontSize={11.5} fontWeight={600} fill="var(--ink)">
-              {lf.label.length > 30 ? lf.label.slice(0, 29) + "…" : lf.label}
+              {(weak ? "⊘ " : "") + (lf.label.length > 30 ? lf.label.slice(0, 29) + "…" : lf.label)}
             </text>
           </a>
         </g>,
@@ -169,6 +174,7 @@ export default function RouteTree({ routes, links, sources, madarId, briefs }: {
       <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-[var(--line)] text-sm">
         {madarId !== null && <button onClick={() => setSel(sel === madarId ? null : madarId)} className={`chip ${sel === madarId ? "chip-accent" : ""} hover:border-[var(--accent)]`}>أين تجتمع الطرق؟</button>}
         {sel !== null && <button onClick={() => setSel(null)} className="chip hover:border-[var(--accent)]">إلغاء التحديد</button>}
+        {weakCount > 0 && <label className="chip cursor-pointer"><input type="checkbox" checked={hideWeak} onChange={(e) => setHideWeak(e.target.checked)} className="me-1" />أخفِ ما لا يُستشهد به ({weakCount})</label>}
         <button onClick={saveSvg} className="chip hover:border-[var(--accent)]">احفظ صورة</button>
         <span className="text-[var(--muted)]">
           {sel === null ? <>{total} طريقًا · اضغط على راوٍ لتبرز طرقه وتفتح ترجمته</>

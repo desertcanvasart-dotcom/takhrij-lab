@@ -6,6 +6,9 @@ import { Users, Quote, Scale, GitCompare, Route as RouteIcon, Link2, AlertTriang
 import { Section, Stat, statusChip } from "../../ui";
 import RouteTree from "./tree";
 import Compare, { type Witness } from "./compare";
+import { SubMadars, NarratorAlerts, chainsOf } from "./analysis";
+import { setUsable } from "./actions";
+import { Layers, ShieldAlert, Ban } from "lucide-react";
 import { Network } from "lucide-react";
 import { mapNarrators, type Brief } from "@/lib/rijal";
 import { gradeClass } from "@/lib/grade";
@@ -49,9 +52,22 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const d = await getMadar(Number(id));
   if (!d) notFound();
-  const { cluster, routes, links, sources, variants, critics, qarain, issues, pairs, identifications, judgment } = d;
+  const { cluster, parent, children, links, sources, variants, critics, qarain, issues, pairs, identifications, judgment, ikhtilatStudents } = d;
+  // ترتيب الطرق بمصادرها: الصحيحان أولًا، ثم بوفاة المصنف، ومن روى من طريق مصنف قبله يأتي بعده مباشرة
+  const firstSrc = new Map<number, (typeof d.sources)[number]>();
+  for (const s of d.sources) if (!s.superseded && !firstSrc.has(s.route_id)) firstSrc.set(s.route_id, s);
+  const key = (id: number) => { const s = firstSrc.get(id); return s ? [s.sort_group ?? 2, s.via_death ?? s.author_death ?? 9999, s.author_death ?? 9999] : [3, 9999, 9999]; };
+  const routes = [...d.routes].sort((a, b) => {
+    const ka = key(a.id), kb = key(b.id);
+    for (let i = 0; i < 3; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
+    return String(a.slug).localeCompare(String(b.slug));
+  });
   const routeIds = routes.map((r) => r.id as number);
-  const { madar, byRoute } = computeMadar(links, routeIds);
+  const computed = computeMadar(links, routeIds);
+  const byRoute = computed.byRoute;
+  const madar = cluster.madar_narrator_id
+    ? { ...computed.madar!, id: cluster.madar_narrator_id as number, name: links.find((l) => l.narrator_id === cluster.madar_narrator_id)?.display_name ?? computed.madar?.name ?? "" }
+    : computed.madar;
   const briefs: Record<number, Brief> = await mapNarrators(links).catch(() => ({}));
 
   // الرواة عن المدار
@@ -86,7 +102,10 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
 
   return (
     <div>
-      <Link href={`/hadith/${cluster.hadith_id}`} className="text-sm text-[var(--muted)] inline-flex items-center gap-1"><ArrowRight size={14} />{cluster.hadith_title}</Link>
+      <div className="text-sm text-[var(--muted)] flex flex-wrap items-center gap-1">
+        <Link href={`/hadith/${cluster.hadith_id}`} className="inline-flex items-center gap-1"><ArrowRight size={14} />{cluster.hadith_title}</Link>
+        {parent && <><span>/</span><Link href={`/madar/${parent.id}`} className="hover:text-[var(--accent)]">{parent.label}</Link></>}
+      </div>
       <h1 className="text-2xl font-bold mt-1">{madar ? `المدار: ${madar.name}` : cluster.label}</h1>
       <div className="mt-4 grid gap-3 grid-cols-2 md:grid-cols-4">
         <Stat icon={RouteIcon} tone="info" value={routes.length} label="طريقًا" />
@@ -105,15 +124,23 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         </div>
       )}
 
+      {children.length > 0 && (
+        <div className="card mt-4 flex flex-wrap items-center gap-2">
+          <Layers size={18} className="text-[var(--info)]" /><span className="font-semibold">مدارات فرعية حددها الباحث:</span>
+          {children.map((c) => <Link key={c.id} href={`/madar/${c.id}`} className="chip chip-info hover:underline">{c.label} · {c.routes} طرق</Link>)}
+          <span className="text-xs text-[var(--muted)]">طرقها داخلة في هذه الصفحة أيضًا</span>
+        </div>
+      )}
+
       <nav className="pill-nav mt-5 flex flex-wrap gap-2">
-        {([["tree", "شجرة الطرق", Network], ["compare", "قارن الروايات", GitCompare], ["wujuh", "الرواة عن المدار", Users], ["critics", "أقوال الأئمة", Quote], ["qarain", "القرائن", Scale], ["variants", "مواضع الاختلاف", GitCompare],
+        {([["tree", "شجرة الطرق", Network], ["compare", "قارن الروايات", GitCompare], ["wujuh", "الرواة عن المدار", Users], ["sub", "الاختلاف دون المدار", Layers], ["alerts", "الاختلاط والتدليس", ShieldAlert], ["critics", "أقوال الأئمة", Quote], ["qarain", "القرائن", Scale], ["variants", "مواضع الاختلاف", GitCompare],
           ["routes", "الطرق ونصوصها", RouteIcon], ["ittisal", "الاتصال والتعيين", Link2], ["issues", "مشكلات الطبعات", AlertTriangle]] as const).map(([a, t, Icon]) => (
           <a key={a} href={`#${a}`}><Icon />{t}</a>
         ))}
       </nav>
 
       <Section id="tree" icon={Network} title="شجرة الطرق" count={routes.length} />
-      <RouteTree routes={routes as unknown as { id: number; slug: string; status: string | null }[]} links={links}
+      <RouteTree routes={routes as unknown as { id: number; slug: string; status: string | null; usable: string | null }[]} links={links}
         sources={sources as unknown as { route_id: number; author: string | null; work: string | null; hadith_no: string | null; cited_as: string | null; superseded?: boolean }[]}
         madarId={madar?.id ?? null} briefs={briefs} />
 
@@ -186,6 +213,17 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         </tbody>
       </table>
 
+      <Section id="sub" icon={Layers} tone="info" title="الاختلاف على الرواة دون المدار">
+        <span className="text-sm font-normal text-[var(--muted)]">مدارات فرعية مقترحة آليًا من الأسانيد</span>
+      </Section>
+      <SubMadars chains={chainsOf(routes as unknown as Parameters<typeof chainsOf>[0], byRoute)} madarId={madar?.id ?? null} briefs={briefs} />
+
+      <Section id="alerts" icon={ShieldAlert} tone="warn" title="الاختلاط والتدليس في رجال الأسانيد">
+        <span className="text-sm font-normal text-[var(--muted)]">بعبارة التقريب، والحكم في أثره للباحث</span>
+      </Section>
+      <NarratorAlerts chains={chainsOf(routes as unknown as Parameters<typeof chainsOf>[0], byRoute)} links={links} sources={sources as never} briefs={briefs}
+        manual={ikhtilatStudents as never} />
+
       <Section id="critics" icon={Quote} tone="rose" title="أقوال الأئمة" count={critics.length} />
       <div className="grid gap-3">
         {critics.map((c) => (
@@ -250,6 +288,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
                 <span className="font-mono text-xs text-[var(--muted)]">{r.slug}</span>
                 <span className={statusChip(r.status)}>{r.status}</span>
                 {r.kind !== "مسندة" && <span className="chip">{r.kind}</span>}
+                {r.usable === "لا يُستشهد به" && <span className="chip chip-rose" title={r.usable_reason ?? ""}><Ban />لا يُستشهد به</span>}
                 {hasText ? <span className="chip chip-accent"><FileCheck2 />له نص</span> : <span className="chip chip-warn"><FileX2 />بلا نص بعد</span>}
                 <span className="text-sm flex-1 min-w-[18rem] leading-7"><Chain links={shown} briefs={briefs} short /></span>
               </summary>
@@ -257,6 +296,15 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
                 {r.sahabi_as_named && <div className="text-sm"><span className="text-[var(--muted)]">تسمية الصحابي كما وردت: </span>{r.sahabi_as_named}</div>}
                 {r.verdict && <div className="text-sm"><span className="text-[var(--muted)]">حكم الباحث: </span>{r.verdict}</div>}
                 {r.note && <div className="text-sm"><span className="text-[var(--muted)]">ملاحظة: </span>{r.note}</div>}
+                <form action={setUsable} className="flex flex-wrap items-center gap-2 text-sm rounded-lg border border-dashed border-[var(--line)] px-3 py-2">
+                  <input type="hidden" name="route" value={r.id} /><input type="hidden" name="madar" value={cluster.id} />
+                  <span className="text-[var(--muted)]">صلاحيته للاعتبار:</span>
+                  <select name="usable" defaultValue={r.usable ?? ""} className="field px-2 py-1">
+                    <option value="">لم يُحكم بعد</option><option>يُستشهد به</option><option>لا يُستشهد به</option>
+                  </select>
+                  <input name="reason" defaultValue={r.usable_reason ?? ""} placeholder="السبب (مثلًا: فيه متروك)" className="field px-2 py-1 flex-1 min-w-[12rem]" />
+                  <button className="chip chip-accent">حفظ</button>
+                </form>
                 {srcs.filter((s) => !s.superseded).map((s, i) => {
                   let own = links.filter((l) => l.route_id === r.id && l.location_id === s.location_id).sort((a, b) => a.position - b.position);
                   if (s.witness && !own.some((l) => l.position > 0)) own = [...own, ...chain.filter((l) => l.mention_text)];
