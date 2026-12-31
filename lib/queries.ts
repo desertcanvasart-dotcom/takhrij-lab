@@ -79,7 +79,7 @@ export async function getMadar(cid: number) {
 
   const locIds = sources.map((s) => s.location_id as number);
   const critics = await sql`
-    select distinct on (c.id) c.id, c.critic, c.text_verbatim, c.via, c.reason, c.target_type, c.target_id,
+    select distinct on (c.id) c.id, c.critic, c.text_verbatim, c.via, c.reason, c.target_type, c.target_id, c.scope_teacher_id, c.explained, c.verdict_kind,
       w.title as work, w.author, lo.volume, lo.page, lo.hadith_no, lo.image_ref,
       case when c.target_type = 'طريق' then (select slug from routes where id = c.target_id)
            when c.target_type = 'راو' then (select display_name from narrators where id = c.target_id) end as target_label
@@ -98,7 +98,7 @@ export async function getMadar(cid: number) {
 
   const narratorIds = [...new Set(links.map((l) => l.narrator_id))];
   const pairs = await sql`
-    select s.display_name as student, t.display_name as teacher, p.hearing, p.relation, p.evidence, p.source
+    select p.student_id, p.teacher_id, s.display_name as student, t.display_name as teacher, p.hearing, p.relation, p.evidence, p.source
     from pair_facts p join narrators s on s.id = p.student_id join narrators t on t.id = p.teacher_id
     where p.student_id = any(${narratorIds}) and p.teacher_id = any(${narratorIds})`;
   const identifications = await sql`
@@ -109,7 +109,12 @@ export async function getMadar(cid: number) {
 
   const ikhtilatStudents = await sql`select narrator_id, student_id, timing, source, heard_year, heard_place from ikhtilat_students
     where narrator_id = any(${narratorIds})`;
-  return { cluster, parent, children, routes, links, sources, variants, critics, qarain, issues, pairs, identifications, judgment, ikhtilatStudents };
+  const profiles = await sql`select n.id, n.birth_from, n.birth_to, n.death_from, n.death_to, n.birth_source, n.death_source,
+    array(select distinct a.form from narrator_names a where a.narrator_id=n.id) as aliases,
+    (select json_agg(json_build_object('place',p.place,'kind',p.kind,'period',p.period,'source',p.source))
+      from narrator_places p where p.narrator_id=n.id) as places
+    from narrators n where n.id = any(${narratorIds})`;
+  return { profiles, cluster, parent, children, routes, links, sources, variants, critics, qarain, issues, pairs, identifications, judgment, ikhtilatStudents };
 }
 
 /** المدار: أعمق راوٍ مشترك بين أكثر الطرق (دون الصحابي) */

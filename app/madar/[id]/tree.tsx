@@ -31,6 +31,8 @@ function sourceLabel(s: Source) {
 export default function RouteTree({ routes, links, sources, madarId, briefs }: {
   routes: Route[]; links: Link[]; sources: Source[]; madarId: number | null; briefs: Record<number, Brief>;
 }) {
+  const [investigate, toggle] = useState(false);
+  const [chosen, choose] = useState<string | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [hideWeak, setHideWeak] = useState(false);
   const weakCount = routes.filter((r) => r.usable === "لا يُستشهد به").length;
@@ -150,9 +152,17 @@ export default function RouteTree({ routes, links, sources, madarId, briefs }: {
       leaves.push(
         <g key={n.key + "#" + lf.slugs.join()} style={{ opacity: on(new Set([...n.routes].filter((id) => lf.slugs.includes(slug.get(id)!)))) ? 1 : 0.2 }}>
           <path d={`M${nx},${n.y} C${(nx + lx) / 2},${n.y} ${(nx + lx) / 2},${ly} ${lx},${ly}`} fill="none" stroke={color} strokeWidth={1} strokeOpacity={0.5} strokeDasharray="3 3" />
-          <a href={`#${lf.slugs[0]}`}>
+          <a href={`#${lf.slugs[0]}`} onClick={e => {
+            if (!investigate) return;
+            e.preventDefault();
+            if (weak) return;
+            const code = lf.slugs[0];
+            if (!chosen || chosen === code) { choose(chosen ? null : code); return; }
+            window.dispatchEvent(new CustomEvent("ilal:compare", { detail: [chosen, code] }));
+            choose(null); toggle(false);
+          }}>
             <title>{`${lf.slugs.join("، ")}: ${lf.label}`}</title>
-            <circle cx={lx} cy={ly} r={3.5} fill={color} />
+            <circle cx={lx} cy={ly} r={chosen === lf.slugs[0] ? 7 : 3.5} fill={color} />
             <text x={lx - 8} y={ly + 4} textAnchor="start" direction="rtl" fontSize={11.5} fontWeight={600} fill="var(--ink)">
               {(weak ? "⊘ " : "") + (lf.label.length > 30 ? lf.label.slice(0, 29) + "…" : lf.label)}
             </text>
@@ -175,6 +185,9 @@ export default function RouteTree({ routes, links, sources, madarId, briefs }: {
         {madarId !== null && <button onClick={() => setSel(sel === madarId ? null : madarId)} className={`chip ${sel === madarId ? "chip-accent" : ""} hover:border-[var(--accent)]`}>أين تجتمع الطرق؟</button>}
         {sel !== null && <button onClick={() => setSel(null)} className="chip hover:border-[var(--accent)]">إلغاء التحديد</button>}
         {weakCount > 0 && <label className="chip cursor-pointer"><input type="checkbox" checked={hideWeak} onChange={(e) => setHideWeak(e.target.checked)} className="me-1" />أخفِ ما لا يُستشهد به ({weakCount})</label>}
+        <button aria-pressed={investigate} onClick={() => { toggle(!investigate); choose(null); }}
+          className={`chip ${investigate ? "chip-accent" : ""}`}>{investigate ? "إلغاء المقارنة" : "تحقيق طريقين"}</button>
+        {investigate && <small role="status">{chosen ? `ثُبّت ${chosen}، اختر مصدرًا آخر` : "اختر مصدرين من أطراف الشجرة، باستثناء ما لا يُستشهد به"}</small>}
         <button onClick={saveSvg} className="chip hover:border-[var(--accent)]">احفظ صورة</button>
         <span className="text-[var(--muted)]">
           {sel === null ? <>{total} طريقًا · اضغط على راوٍ لتبرز طرقه وتفتح ترجمته</>
