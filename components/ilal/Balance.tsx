@@ -256,6 +256,7 @@ export default function Balance({
           decision + (winner ? " · " + winner.code : ""),
           note,
         ),
+        [a.id, b.id],
       );
     } else
       download(

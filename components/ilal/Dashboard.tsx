@@ -44,7 +44,16 @@ function origin(r: Route) {
 type Draft = { reason: string; references: string[] };
 export default function Dashboard({ study, book, compare, context }: Props) {
   const data = useMemo(
-    () => investigation(study, scan(study), book.entries, context),
+    () =>
+      investigation(
+        study,
+        scan(study),
+        book.entries,
+        context,
+        book.reports
+          .filter((x) => x.deltas.length || x.watch?.stage === "checking")
+          .map((x) => x.entry),
+      ),
     [study, book.entries, context],
   );
   const { issues, done, percent, routes, sources, people } = data;
@@ -90,8 +99,7 @@ export default function Dashboard({ study, book, compare, context }: Props) {
         "طرق المسألة · " + issue.members.map((r) => r.code).join("، "),
       review: { issue: issue.id, state },
     };
-    book.commit([
-      ...book.entries,
+    book.save(
       revise(
         book.entries,
         entry,
@@ -99,7 +107,8 @@ export default function Dashboard({ study, book, compare, context }: Props) {
         states[state],
         draft.reason,
       ),
-    ]);
+      issue.members.map((r) => r.id),
+    );
     patch({ reason: "", references: [] });
   }
   const metrics = [

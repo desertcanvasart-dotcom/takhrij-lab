@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { kinds } from "./dependencies";
 import { norm } from "@/lib/arabic";
 import type { Study } from "./engine";
 import type { useBook } from "./Panels";
@@ -60,6 +61,19 @@ function Card({
       <small>
         {v.record ? "حكم مسجّل في التطبيق" : "دفتر الباحث"} · {date(v.at)}
       </small>
+      {v.entry.revision?.watch && (
+        <small>
+          {
+            {
+              saved: "بدأت المتابعة",
+              baseline: "تسجيل أساس المقارنة",
+              checking: "فتح التحقيق",
+              confirmed: "إعادة الاعتماد",
+              changed: "مراجعة القرار",
+            }[v.entry.revision.watch.stage]
+          }
+        </small>
+      )}
       {from && <small>استعادة من {label(from)}</small>}
       {Object.entries(fields(v)).map(([key, value]) => (
         <div
@@ -211,6 +225,9 @@ function Timeline({
                 reason,
                 restore ? first.id : "",
               ),
+              restore ? undefined : val("route") ? [Number(val("route"))] : [],
+              restore ? undefined : val("link"),
+              restore ? undefined : val("pin"),
             );
             write(false);
             setA("");
@@ -239,6 +256,62 @@ function Timeline({
                   />
                 </label>
               </div>
+              <div className="il-row">
+                <label>
+                  نطاق متابعة الأدلة
+                  <select
+                    name="route"
+                    defaultValue={
+                      first?.entry.revision?.watch?.routes[0] ??
+                      book.study.judgments?.find(
+                        (j) => j.id === first?.record && j.target === "طريق",
+                      )?.subject ??
+                      ""
+                    }
+                  >
+                    <option value="">المدار كاملًا</option>
+                    {book.study.routes.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.code}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  قرار أستند إليه
+                  <select
+                    name="link"
+                    defaultValue={first?.entry.revision?.watch?.link ?? ""}
+                  >
+                    <option value="">بلا ارتباط</option>
+                    {[
+                      ...new Map(
+                        book.decisions.map((e) => [threadOf(e), e]),
+                      ).entries(),
+                    ]
+                      .filter(([k]) => k !== thread)
+                      .map(([k, e]) => (
+                        <option value={k} key={k}>
+                          {e.title}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </div>
+              <label>
+                دليل أعتمد عليه مباشرة
+                <select
+                  name="pin"
+                  defaultValue={first?.entry.revision?.watch?.pin ?? ""}
+                >
+                  <option value="">بلا تحديد إضافي</option>
+                  {book.items.map(({ fact: [k, , title] }) => (
+                    <option key={k} value={k}>
+                      {kinds[k.split(":")[0]]} · {title}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label>
                 نص القرار
                 <textarea

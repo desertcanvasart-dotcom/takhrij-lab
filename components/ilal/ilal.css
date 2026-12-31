@@ -390,3 +390,29 @@
   border-inline-start: 3px solid var(--warn);
   padding: .6rem;
 }
+
+.ilal28 #impact {
+  scroll-margin-top: 7rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .7rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.ilal28 #impact details {
+  background: var(--paper);
+  border-radius: 10px;
+  padding: .7rem 1rem;
+}
+.ilal28 #impact summary {
+  font-weight: 600;
+  color: var(--accent);
+}
+.ilal28 #impact .impact-list {
+  max-height: 23rem;
+  overflow: auto;
+}
+.ilal28 #impact .impact-list article {
+  border-inline-start: 3px solid var(--warn);
+}
+.ilal28 #impact article { margin-top: .7rem; background: white; }

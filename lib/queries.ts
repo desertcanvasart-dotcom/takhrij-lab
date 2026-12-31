@@ -95,19 +95,23 @@ export async function getMadar(cid: number) {
 
   const qarain = await sql`select * from qarain where cluster_id = any(${ids}) order by id`;
   const issues = await sql`
-    select distinct ei.id, ei.kind, ei.evidence, w.title as work, w.author
+    select distinct ei.id, ei.location_id, ei.kind, ei.evidence, w.title as work, w.author
     from edition_issues ei join locations lo on lo.id = ei.location_id join works w on w.id = lo.work_id
     where ei.location_id = any(${locIds}) order by ei.id`;
 
   const narratorIds = [...new Set(links.map((l) => l.narrator_id))];
+  const sharedCritics = await sql`select c.id,c.critic,c.text_verbatim,c.via,c.reason,c.target_id,c.scope_teacher_id,c.verdict_kind,c.explained,
+    w.title as work,lo.volume,lo.page,lo.hadith_no from critic_statements c
+    left join locations lo on lo.id=c.location_id left join works w on w.id=lo.work_id
+    where c.target_type='راو' and c.target_id=any(${narratorIds}) order by c.id`;
   const pairs = await sql`
     select p.student_id, p.teacher_id, s.display_name as student, t.display_name as teacher, p.hearing, p.meeting, p.contemporary, p.partial_hearing, p.relation, p.evidence, p.source
     from pair_facts p join narrators s on s.id = p.student_id join narrators t on t.id = p.teacher_id
     where p.student_id = any(${narratorIds}) and p.teacher_id = any(${narratorIds})`;
   const identifications = await sql`
-    select distinct on (l.route_id, i.evidence) r.slug as route, l.mention_text, n.display_name as candidate, i.evidence_kind, i.evidence, i.strength, i.status
+    select i.id,i.candidate_id,l.route_id, r.slug as route, l.mention_text, n.display_name as candidate, i.evidence_kind, i.evidence, i.strength, i.status
     from identifications i join route_links l on l.id = i.route_link_id join routes r on r.id = l.route_id
-    join narrators n on n.id = i.candidate_id where r.cluster_id = any(${ids})`;
+    left join narrators n on n.id = i.candidate_id where r.cluster_id = any(${ids}) order by i.id`;
   // Include historical records for the current study and its route subtree only.
   const judgments = await sql`select j.* from judgments j where
     (j.target_type = 'مخرج' and j.target_id = any(${ids}))
@@ -129,7 +133,7 @@ export async function getMadar(cid: number) {
     (select json_agg(json_build_object('place',p.place,'kind',p.kind,'period',p.period,'source',p.source))
       from narrator_places p where p.narrator_id=n.id) as places
     from narrators n where n.id = any(${narratorIds})`;
-  return { profiles, cluster, parent, children, routes, links, sources, variants, critics, qarain, issues, pairs, identifications, judgment, judgments, ikhtilatStudents };
+  return { sharedCritics, profiles, cluster, parent, children, routes, links, sources, variants, critics, qarain, issues, pairs, identifications, judgment, judgments, ikhtilatStudents };
 }
 
 /** المدار: أعمق راوٍ مشترك بين أكثر الطرق (دون الصحابي) */
@@ -179,4 +183,33 @@ export async function getNarrator(id: number) {
 
 export async function getPolicies() {
   return sql`select * from policies order by (value is null), key`;
+}
+
+// Match by narrator ID, including source-specific chains. A shared narrator
+// identifies candidates for review, never proof that a ruling depends on them.
+export async function narratorImpact(id:number) {
+ return sql`
+   with recursive affected as (
+     select distinct r.id, r.slug, r.cluster_id, r.hadith_id
+     from route_links l join routes r on r.id=l.route_id
+     where l.narrator_id=${id}
+   ), lineage(route_id, cid) as (
+     select id,cluster_id from affected
+     union
+     select a.route_id,(to_jsonb(c)->>'parent_id')::int from lineage a
+     join clusters c on c.id=a.cid where (to_jsonb(c)->>'parent_id') is not null
+   )
+   select r.id,r.slug,r.cluster_id,c.label,h.id as hadith,h.title,
+     (select json_agg(json_build_object('id',j.id,'target',j.target_type,'body',j.verdict_text,'status',j.status) order by j.id desc)
+      from judgments j where (j.target_type='طريق' and j.target_id=r.id)
+       or (j.target_type='مخرج' and exists(select 1 from lineage a where a.route_id=r.id and a.cid=j.target_id))
+       or (j.target_type='حديث' and j.target_id=r.hadith_id)
+       or (j.target_type='لفظة' and exists(select 1 from variant_readings v where v.route_id=r.id and v.variant_point_id=j.target_id))
+       or (j.target_type='صلة' and exists(select 1 from pair_facts f
+         join route_links a on a.narrator_id=f.student_id
+         join route_links b on b.route_id=a.route_id and b.position=a.position+1 and b.narrator_id=f.teacher_id and b.location_id is not distinct from a.location_id
+         where f.id=j.target_id and a.route_id=r.id and ${id} in (f.student_id,f.teacher_id)))
+     ) as judgments
+   from affected r join hadiths h on h.id=r.hadith_id
+   left join clusters c on c.id=r.cluster_id order by h.id,c.id,r.slug`;
 }

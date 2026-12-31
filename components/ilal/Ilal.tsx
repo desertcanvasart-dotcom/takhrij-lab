@@ -10,6 +10,7 @@ import {
   type Route,
   type Evidence,
 } from "./engine";
+import Impact from "./Impact";
 import History from "./History";
 import { Notebook, Connections, Critics, useBook } from "./Panels";
 import Balance from "./Balance";
@@ -23,7 +24,7 @@ function citations(r: Route) {
   return r.sources.join("، ") || "مصدر غير موثّق";
 }
 export default function Ilal({ study: base, context }: Pick) {
-  const book = useBook(base);
+  const book = useBook(base, context);
   const [witnesses, pickWitnesses] = useState<number[]>([]);
   const study = useMemo(() => {
     const notes: Evidence[] = book.entries.flatMap(
@@ -185,6 +186,7 @@ export default function Ilal({ study: base, context }: Pick) {
   const pairKey = pair.map((r) => r.id).join("/") + "-" + study.evidence.length;
   return (
     <section className="ilal28" dir="rtl">
+      <Impact book={book} />
       <Dashboard
         context={context}
         study={study}
