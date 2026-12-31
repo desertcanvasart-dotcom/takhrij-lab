@@ -181,3 +181,15 @@ export function readBook(raw: string, key: string): Entry[] {
     };
   });
 }
+
+// Treat replacements as removal + addition. Preserve both variants on concurrent edits.
+export function mergeNotes(base: Entry[], local: Entry[], remote: Entry[]) {
+  const token = (e: Entry) => JSON.stringify(e);
+  const original = new Set(base.map(token)),
+    here = new Set(local.map(token));
+  const result = new Map<string, Entry>();
+  for (const e of remote)
+    if (!original.has(token(e)) || here.has(token(e))) result.set(token(e), e);
+  for (const e of local) if (!original.has(token(e))) result.set(token(e), e);
+  return [...result.values()];
+}

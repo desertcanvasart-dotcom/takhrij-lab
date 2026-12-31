@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useSync, SyncControls } from "./sync";
+import { useMemo, useState } from "react";
 import { norm } from "@/lib/arabic";
 import {
   chronology,
@@ -31,37 +32,10 @@ export function download(name: string, text: string) {
 export type Save = (entry: Entry) => void;
 export function useBook(study: Study) {
   const key = "takhrij:madar:" + study.id;
-  const [entries, set] = useState<Entry[]>([]),
-    [message, notify] = useState("");
-  const [raw, snapshot] = useState<string | null>(null);
-  useEffect(() => {
-    try {
-      const v = localStorage.getItem(key);
-      set(v ? readBook(v, key) : []);
-      snapshot(v);
-    } catch {
-      notify("تعذّر فتح الدفتر المحلي. نزّل نسخة قبل مغادرة الصفحة.");
-    }
-  }, [key]);
+  const sync = useSync(study.id);
+  const { entries, notify, commit } = sync;
   const pack = (items: Entry[]) =>
     JSON.stringify({ key, entries: items }, null, 2);
-  function commit(items: Entry[]) {
-    set(items);
-    try {
-      if (localStorage.getItem(key) !== raw) {
-        notify(
-          "تغيّر الدفتر في نافذة أخرى. نزّل نسخة من هنا ثم أعد التحميل والاستيراد.",
-        );
-        return;
-      }
-      const v = pack(items);
-      localStorage.setItem(key, v);
-      snapshot(v);
-      notify("حُفظ الدفتر على هذا الجهاز");
-    } catch {
-      notify("الحفظ المحلي غير متاح. نزّل نسخة قبل إغلاق الصفحة.");
-    }
-  }
   function save(entry: Entry) {
     if (
       entries.some(
@@ -86,8 +60,7 @@ export function useBook(study: Study) {
     }
   }
   return {
-    entries,
-    message,
+    ...sync,
     save,
     commit,
     restore,
@@ -103,7 +76,7 @@ type Props = {
 
 export function Notebook({ book, study, pair }: Props) {
   const [note, write] = useState(""),
-    [edit, setEdit] = useState(-1);
+    [edit, setEdit] = useState<Entry | null>(null);
   const references = pair
     .map((r) => r.code + " · " + r.sources.join("، "))
     .join("\n");
@@ -122,9 +95,8 @@ export function Notebook({ book, study, pair }: Props) {
   return (
     <details id="ilal-notes" className="il-review">
       <summary>دفتر الباحث · {book.entries.length}</summary>
-      <small>
-        يحفظ هذا المتصفح ملاحظات هذا المدار فقط. نزّل نسخة لنقلها إلى جهاز آخر.
-      </small>
+      <SyncControls book={book} />
+      {book.message && <small role="status">{book.message}</small>}
       <label>
         ملاحظة مع إحالات الطرق
         <textarea
@@ -137,29 +109,30 @@ export function Notebook({ book, study, pair }: Props) {
         className="il-main"
         disabled={!note.trim()}
         onClick={() => {
-          if (edit < 0)
+          if (!edit)
             book.save({
               title: "ملاحظة الباحث",
               body: note.trim(),
               source: references || study.title,
             });
           else
-            book.commit(
-              book.entries.map((e, i) =>
-                i === edit ? { ...e, body: note.trim() } : e,
+            book.commit([
+              ...book.entries.filter(
+                (e) => JSON.stringify(e) !== JSON.stringify(edit),
               ),
-            );
-          setEdit(-1);
+              { ...edit, body: note.trim() },
+            ]);
+          setEdit(null);
           write("");
         }}
       >
-        {edit < 0 ? "إضافة إلى الدفتر" : "حفظ التعديل"}
+        {!edit ? "إضافة إلى الدفتر" : "حفظ التعديل"}
       </button>
-      {edit >= 0 && (
+      {!!edit && (
         <button
           onClick={() => {
             write("");
-            setEdit(-1);
+            setEdit(null);
           }}
         >
           إلغاء
@@ -196,15 +169,17 @@ export function Notebook({ book, study, pair }: Props) {
             <button
               onClick={() => {
                 write(entry.body);
-                setEdit(i);
+                setEdit(entry);
               }}
             >
               تحرير
             </button>
             <button
-              disabled={edit >= 0}
+              disabled={!!edit}
               onClick={() => {
-                if (confirm("حذف هذه الملاحظة من دفتر الجهاز؟"))
+                if (
+                  confirm("حذف هذه الملاحظة من الدفتر وجميع الأجهزة المرتبطة؟")
+                )
                   book.commit(book.entries.filter((_, n) => n !== i));
               }}
             >
