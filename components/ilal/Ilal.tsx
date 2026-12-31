@@ -266,6 +266,18 @@ export default function Ilal({ study: base, context }: Pick) {
     return { ...base, evidence: [...base.evidence, ...notes] };
   }, [base, book.entries]);
   useEffect(() => {
+    const record = (event: Event) => {
+      book.save((event as CustomEvent).detail);
+      const notebook = document.getElementById("ilal-notes");
+      if (notebook instanceof HTMLDetailsElement) {
+        notebook.open = true;
+        notebook.scrollIntoView({ block: "start" });
+      }
+    };
+    window.addEventListener("matn:save", record);
+    return () => window.removeEventListener("matn:save", record);
+  }, [book]);
+  useEffect(() => {
     const compare = (event: Event) => {
       const codes = (event as CustomEvent<string[]>).detail;
       const chosen = codes.map((code) =>
@@ -282,7 +294,9 @@ export default function Ilal({ study: base, context }: Pick) {
       pick(-1);
       first(chosen[0].id);
       second(chosen[1].id);
-      document.getElementById("ilal")?.scrollIntoView({ block: "start" });
+      document
+        .getElementById("investigate-pair")
+        ?.scrollIntoView({ block: "start" });
     };
     window.addEventListener("ilal:compare", compare);
     return () => window.removeEventListener("ilal:compare", compare);

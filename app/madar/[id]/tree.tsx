@@ -1,7 +1,7 @@
 "use client";
 // شجرة الطرق: الأسانيد مدموجة من الصحابي (يمينًا) إلى المصنفين (يسارًا)، تلتقي عند المدار.
 // SVG خالص بلا مكتبات. الضغط على راوٍ يُبرز الطرق المارّة به ويفتح ترجمته في اللوحة الجانبية.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Link } from "@/lib/queries";
 import type { Brief } from "@/lib/rijal";
 import { gradeClass } from "@/lib/grade";
@@ -33,7 +33,16 @@ export default function RouteTree({ routes, links, sources, madarId, briefs }: {
 }) {
   const [investigate, toggle] = useState(false);
   const [chosen, choose] = useState<string | null>(null);
-  const [sel, setSel] = useState<number | null>(null);
+  const [sel, selectNarrator] = useState<number | null>(null);
+  const [trace, setTrace] = useState<{ids:number[];phrase:string;view:string}|null>(null);
+  function setSel(id:number|null){setTrace(null);selectNarrator(id)}
+  useEffect(()=>{
+    const receive=(e:Event)=>{
+      selectNarrator(null);setHideWeak(false);setTrace((e as CustomEvent).detail)
+    }
+    window.addEventListener("matn:trace",receive)
+    return ()=>window.removeEventListener("matn:trace",receive)
+  },[]);
   const [hideWeak, setHideWeak] = useState(false);
   const weakCount = routes.filter((r) => r.usable === "لا يُستشهد به").length;
   if (hideWeak) routes = routes.filter((r) => r.usable !== "لا يُستشهد به");
@@ -94,9 +103,9 @@ export default function RouteTree({ routes, links, sources, madarId, briefs }: {
   const boxW = (name: string, madar: boolean) => Math.min(COL - 14, Math.max(60, shortName(name).length * 7.2 + 16)) + (madar ? 6 : 0);
 
   // الطرق المارّة بالراوي المحدد
-  const lit = new Set<number>();
+  const lit = new Set<number>(trace?.ids);
   if (sel !== null) for (const n of all) if (n.narrator === sel) n.routes.forEach((r) => lit.add(r));
-  const on = (rs: Set<number>) => sel === null || [...rs].some((r) => lit.has(r));
+  const on = (rs: Set<number>) => (!trace && sel === null) || [...rs].some((r) => lit.has(r));
   const total = routes.filter((r) => all.some((n) => n.routes.has(r.id))).length;
   const selName = sel !== null ? all.find((n) => n.narrator === sel)?.name : null;
   const madarName = madarId !== null ? all.find((n) => n.narrator === madarId)?.name : null;
@@ -190,7 +199,7 @@ export default function RouteTree({ routes, links, sources, madarId, briefs }: {
         {investigate && <small role="status">{chosen ? `ثُبّت ${chosen}، اختر مصدرًا آخر` : "اختر مصدرين من أطراف الشجرة، باستثناء ما لا يُستشهد به"}</small>}
         <button onClick={saveSvg} className="chip hover:border-[var(--accent)]">احفظ صورة</button>
         <span className="text-[var(--muted)]">
-          {sel === null ? <>{total} طريقًا · اضغط على راوٍ لتبرز طرقه وتفتح ترجمته</>
+          {trace ? <>{trace.view} · «{trace.phrase}» · {routes.filter(r=>lit.has(r.id)).length} طرق مطابقة <a className="link" href="#matn">العودة إلى المتون</a> <button className="chip" onClick={()=>setTrace(null)}>إلغاء التتبّع</button></> : sel === null ? <>{total} طريقًا · اضغط على راوٍ لتبرز طرقه وتفتح ترجمته</>
             : sel === madarId ? <>تجتمع <b className="text-[var(--accent)]">{madarCount}</b> من {total} طريقًا عند <b>{madarName}</b></>
             : <>يمرّ بـ<b>{selName}</b> <b className="text-[var(--accent)]">{lit.size}</b> من {total} طريقًا</>}
         </span>

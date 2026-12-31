@@ -8,7 +8,8 @@ import { Users, Quote, Scale, GitCompare, Route as RouteIcon, Link2, AlertTriang
   FileCheck2, FileX2, BookMarked, ChevronDown, ScrollText } from "lucide-react";
 import { Section, Stat, statusChip } from "../../ui";
 import RouteTree from "./tree";
-import Compare, { type Witness } from "./compare";
+import Compare from "./compare";
+import {readings} from "@/lib/diff";
 import { SubMadars, NarratorAlerts, chainsOf } from "./analysis";
 import { setUsable } from "./actions";
 import Matrix, { type MRow, type Cell } from "./matrix";
@@ -94,13 +95,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
   const srcByRoute = new Map<number, (typeof sources)[number][]>();
   for (const s of sources) srcByRoute.set(s.route_id, [...(srcByRoute.get(s.route_id) || []), s]);
   // نصوص المصادر للمقارنة
-  const witnesses: Witness[] = [];
-  for (const r of routes) for (const s of srcByRoute.get(r.id) || []) {
-    const w = s.witness as { raw: string; isnad: string; matn: string } | null;
-    if (!w || s.superseded) continue;
-    witnesses.push({ key: `${r.slug}-${s.location_id}`, slug: r.slug as string, status: r.status as string | null,
-      label: [String(s.author ?? "").split("،")[0], s.hadith_no].filter(Boolean).join(" ") || String(s.work), raw: w.raw, matn: w.matn || "" });
-  }
+  const witnesses = readings(routes as unknown as Parameters<typeof readings>[0],sources as unknown as Parameters<typeof readings>[1]);
   // الأوجه: الطرق مجموعة بالرفع والوقف، ومواضع الاختلاف صفوفًا
   const statusOf = new Map(routes.map((r) => [r.slug as string, (r.status as string | null) ?? "غير محدد"]));
   const wujuh = [...new Set(routes.map((r) => (r.status as string | null) ?? "غير محدد"))];
@@ -187,7 +182,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       )}
 
       <nav className="pill-nav mt-5 flex flex-wrap gap-2">
-        {([["tree", "شجرة الطرق", Network], ["compare", "قارن الروايات", GitCompare], ["wujuh", "الرواة عن المدار", Users], ["sub", "الاختلاف دون المدار", Layers], ["alerts", "الاختلاط والتدليس", ShieldAlert], ["critics", "أقوال الأئمة", Quote], ["qarain", "القرائن", Scale], ["ilal", "لوحة التحقيق والعلل", Scale], ["variants", "مواضع الاختلاف", GitCompare],
+        {([["tree", "شجرة الطرق", Network], ["matn", "تحليل المتون", GitCompare], ["compare", "أوجه الروايات", GitCompare], ["wujuh", "الرواة عن المدار", Users], ["sub", "الاختلاف دون المدار", Layers], ["alerts", "الاختلاط والتدليس", ShieldAlert], ["critics", "أقوال الأئمة", Quote], ["qarain", "القرائن", Scale], ["ilal", "لوحة التحقيق والعلل", Scale], ["variants", "مواضع الاختلاف", GitCompare],
           ["matrix", "مصفوفة الأسانيد", Table2], ["routes", "الطرق ونصوصها", RouteIcon], ["ittisal", "الاتصال والتعيين", Link2], ["issues", "مشكلات الطبعات", AlertTriangle]] as const).map(([a, t, Icon]) => (
           <a key={a} href={`#${a}`}><Icon />{t}</a>
         ))}
@@ -198,6 +193,8 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         sources={sources as unknown as { route_id: number; author: string | null; work: string | null; hadith_no: string | null; cited_as: string | null; superseded?: boolean }[]}
         madarId={madar?.id ?? null} briefs={briefs} />
 
+      <Section id="matn" icon={BookMarked} title="تحليل المتون والمقارنة اللفظية" />
+      <Compare key={"Compare-" + cluster.id} ws={witnesses} links={links.map(({route_id,location_id,narrator_id,display_name,position})=>({route_id,location_id,narrator_id,display_name,position}))} />
       <Section id="compare" icon={GitCompare} tone="info" title="قارن الروايات">
         <span className="text-sm font-normal text-[var(--muted)]">الحديث واحد، لكن كل راوٍ نقله بلفظه</span>
       </Section>
@@ -249,8 +246,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
           </div>
         </>
       )}
-      <h3 className="font-semibold mb-2">ضع روايتين جنبًا إلى جنب</h3>
-      <Compare key={"Compare-" + cluster.id} ws={witnesses} />
+
 
       <Section id="wujuh" icon={Users} tone="info" title={<>الرواة عن {madar?.name ?? "المدار"}</>} count={studentRows.length} />
       <table className="tbl card">
