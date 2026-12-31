@@ -165,3 +165,20 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.ilal28 .il-sync {
+  padding: .8rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+}
+.ilal28 .il-sync input {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  padding: .35rem .55rem;
+}
+.ilal28 .il-sync input[readonly] {
+  display:block;
+  width:100%;
+  font-family:monospace;
+}

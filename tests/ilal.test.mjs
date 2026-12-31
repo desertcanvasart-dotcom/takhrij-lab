@@ -121,3 +121,13 @@ assert.deepEqual(readBook(JSON.stringify(book), "one"), book.entries);
 assert.throws(() => readBook(JSON.stringify(book), "two"));
 assert.throws(() => readBook('{"key":"one","entries":[null]}', "one"));
 console.log("Research checks passed.");
+
+const { mergeNotes } = await import("../components/ilal/research.ts");
+const original = { title: "بحث", body: "أصل", source: "كتاب" };
+const first = { ...original, body: "أ" }, second = { ...original, body: "ب" };
+assert.deepEqual(mergeNotes([], [original], [original]), [original]);
+assert.deepEqual(mergeNotes([original], [first], [second]), [second, first]);
+assert.deepEqual(mergeNotes([original], [original], []), []);
+assert.deepEqual(mergeNotes([original], [], [original, second]), [second]);
+assert.deepEqual(mergeNotes([original], [first], []), [first]);
+console.log("Notebook merge checks passed.");
