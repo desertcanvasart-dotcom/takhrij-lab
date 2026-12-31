@@ -184,7 +184,7 @@ export function catalog(study: Study, context: Context, entries: Entry[]) {
     if (ids.length)
       add(
         key,
-        c,
+        c.is_researcher ? c : { ...c, is_researcher: undefined },
         [c.critic, c.work, c.volume, c.page, c.text_verbatim]
           .filter(Boolean)
           .join(" · "),

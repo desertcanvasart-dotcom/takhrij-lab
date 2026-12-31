@@ -10,6 +10,7 @@ import {
   type Route,
   type Evidence,
 } from "./engine";
+import Solitary from "./Solitary";
 import Support from "./Support";
 import StudyMethods from "./Methods";
 import Impact from "./Impact";
@@ -201,6 +202,7 @@ export default function Ilal({ study: base, context }: Pick) {
             ?.scrollIntoView({ block: "start" });
         }}
       />
+      <Solitary book={book}/>
       <Support book={book} />
       <Atlas study={study} context={context} book={book} />
       <div className="il-head" id="investigate-pair">
