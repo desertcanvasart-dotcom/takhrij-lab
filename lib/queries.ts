@@ -213,3 +213,21 @@ export async function narratorImpact(id:number) {
    from affected r join hadiths h on h.id=r.hadith_id
    left join clusters c on c.id=r.cluster_id order by h.id,c.id,r.slug`;
 }
+
+// Read each route once, retaining distinct witness IDs and their own citations.
+export async function supportPaths(after:number,only:number|null) {
+ return sql`select r.id,coalesce(r.slug,r.id::text) as code,r.cluster_id as cluster,r.hadith_id as hadith,h.title,
+ c.sahabi_id as companion,r.sahabi_as_named as naming,r.status,r.kind,to_jsonb(r)->>'usable' as usable,r.wording,
+ coalesce((select json_agg(json_build_object('id',l.narrator_id,'companion',n.is_sahabi,'name',coalesce(n.display_name,l.mention_text,''),'position',l.position) order by l.position)
+ from route_links l left join narrators n on n.id=l.narrator_id where l.route_id=r.id and l.location_id is null),'[]'::json) as chain,
+ coalesce((select json_agg(json_build_object('id',wi.id,'text',wi.matn_text,'omitted',to_jsonb(wi)->>'matn_omitted','location',lo.id,
+ 'variant',exists(select 1 from route_links alt where alt.route_id=r.id and alt.location_id=lo.id)
+ and (select jsonb_agg(jsonb_build_array(z.position,z.narrator_id) order by z.position) from route_links z where z.route_id=r.id and z.location_id=lo.id and z.position>0)
+ is distinct from (select jsonb_agg(jsonb_build_array(z.position,z.narrator_id) order by z.position) from route_links z where z.route_id=r.id and z.location_id is null),
+ 'source',concat_ws(' · ',w.author,w.title,lo.cited_as,concat_ws('/',lo.volume,lo.page),lo.hadith_no,e.label)) order by lo.id,wi.id)
+ from route_sources rs join locations lo on lo.id=rs.location_id join works w on w.id=lo.work_id
+ left join editions e on e.id=lo.edition_id left join witnesses wi on wi.location_id=lo.id
+ where rs.route_id=r.id and not exists(select 1 from location_links ll where ll.a=lo.id)),'[]'::json) as texts
+ from routes r join hadiths h on h.id=r.hadith_id left join clusters c on c.id=r.cluster_id
+ where r.id>${after} and (${only}::int is null or r.id=${only}) order by r.id limit 200`;
+}

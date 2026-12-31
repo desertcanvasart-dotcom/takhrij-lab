@@ -416,3 +416,25 @@
   border-inline-start: 3px solid var(--warn);
 }
 .ilal28 #impact article { margin-top: .7rem; background: white; }
+
+.ilal28 #support {
+  scroll-margin-top: 7rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--line);
+}
+.ilal28 #support .support-text {
+  background: var(--paper);
+  border-radius: 10px;
+  padding: .9rem;
+  min-width: 0;
+  max-height: 24rem;
+  overflow: auto;
+  line-height: 1.95;
+}
+.ilal28 #support .support-text p { margin-block: .65rem; }
+.ilal28 #support mark { background: var(--accent-bg); color: var(--accent); font-weight: bold; }
+.ilal28 #support summary { color: var(--accent); }
+.ilal28 #support article { display: grid; grid-template-columns:minmax(0,1fr); gap:.7rem; }

@@ -10,6 +10,7 @@ import {
   type Route,
   type Evidence,
 } from "./engine";
+import Support from "./Support";
 import Impact from "./Impact";
 import History from "./History";
 import { Notebook, Connections, Critics, useBook } from "./Panels";
@@ -199,6 +200,7 @@ export default function Ilal({ study: base, context }: Pick) {
             ?.scrollIntoView({ block: "start" });
         }}
       />
+      <Support book={book} />
       <Atlas study={study} context={context} book={book} />
       <div className="il-head" id="investigate-pair">
         <strong>وضع التحقيق</strong>
