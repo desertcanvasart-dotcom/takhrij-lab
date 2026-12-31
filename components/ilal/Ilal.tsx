@@ -13,6 +13,7 @@ import {
 import { Notebook, Connections, Critics, useBook } from "./Panels";
 import Balance from "./Balance";
 import { type Context } from "./research";
+import Atlas from "./Atlas";
 import Dashboard from "./Dashboard";
 import "./ilal.css";
 
@@ -195,6 +196,7 @@ export default function Ilal({ study: base, context }: Pick) {
             ?.scrollIntoView({ block: "start" });
         }}
       />
+      <Atlas study={study} context={context} book={book} />
       <div className="il-head" id="investigate-pair">
         <strong>وضع التحقيق</strong>
         {a && b && (

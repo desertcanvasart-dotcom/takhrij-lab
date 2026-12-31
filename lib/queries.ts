@@ -101,7 +101,7 @@ export async function getMadar(cid: number) {
 
   const narratorIds = [...new Set(links.map((l) => l.narrator_id))];
   const pairs = await sql`
-    select p.student_id, p.teacher_id, s.display_name as student, t.display_name as teacher, p.hearing, p.relation, p.evidence, p.source
+    select p.student_id, p.teacher_id, s.display_name as student, t.display_name as teacher, p.hearing, p.meeting, p.contemporary, p.partial_hearing, p.relation, p.evidence, p.source
     from pair_facts p join narrators s on s.id = p.student_id join narrators t on t.id = p.teacher_id
     where p.student_id = any(${narratorIds}) and p.teacher_id = any(${narratorIds})`;
   const identifications = await sql`
@@ -110,7 +110,7 @@ export async function getMadar(cid: number) {
     join narrators n on n.id = i.candidate_id where r.cluster_id = any(${ids})`;
   const [judgment] = await sql`select * from judgments where target_type = 'مخرج' and target_id = ${cid} order by created_at desc limit 1`;
 
-  const ikhtilatStudents = await sql`select narrator_id, student_id, timing, source, heard_year, heard_place from ikhtilat_students
+  const ikhtilatStudents = await sql`select narrator_id, student_id, timing, source, heard_year, heard_place, disputed from ikhtilat_students
     where narrator_id = any(${narratorIds})`;
   const profiles = await sql`select n.id, n.birth_from, n.birth_to, n.death_from, n.death_to, n.birth_source, n.death_source,
     array(select distinct a.form from narrator_names a where a.narrator_id=n.id) as aliases,

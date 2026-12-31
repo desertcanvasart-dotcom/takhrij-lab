@@ -5,6 +5,7 @@ export type Person = {
   grade?: string;
   rid?: number;
   nisba?: string;
+  nisbas?: string[];
   death?: number;
   flags?: string[];
 };
@@ -19,6 +20,7 @@ export type Route = {
   note: string;
   excluded?: boolean;
   sources: string[];
+  works?: { source: string; death: number }[];
   matns?: { id: number; text: string; source: string; omitted: string }[];
   text: boolean;
   naming: string;
@@ -85,6 +87,7 @@ export function adapt(
       grade?: unknown;
       rid?: number | null;
       nisba?: string | null;
+      nisbas?: string[];
       death?: number | null;
       flags?: string[];
     }
@@ -100,6 +103,7 @@ export function adapt(
     const chain = links.map((l) => ({
       id: Number(l.narrator_id),
       name: str(l.display_name),
+      nisbas: briefs[Number(l.narrator_id)]?.nisbas,
       nisba: briefs[Number(l.narrator_id)]?.nisba ?? undefined,
       flags: briefs[Number(l.narrator_id)]?.flags,
       death: briefs[Number(l.narrator_id)]?.death ?? undefined,
@@ -124,6 +128,12 @@ export function adapt(
       naming: str(r.sahabi_as_named),
       chain: valid ? chain : [],
       sources: unique(sources.map(citation).filter(Boolean)),
+      works: sources
+        .filter(
+          (s) =>
+            Number.isSafeInteger(s.author_death) && s.author_death !== null,
+        )
+        .map((s) => ({ source: citation(s), death: Number(s.author_death) })),
       matns: sources.flatMap((s) =>
         Array.isArray(s.transcriptions)
           ? s.transcriptions

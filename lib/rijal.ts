@@ -185,7 +185,7 @@ export async function identifyChain(chain: { phrase: string | null; name: string
   return out;
 }
 
-export type Brief = { rid: number | null; grade: string | null; death: number | null; tabaqa: string | null; nisba?: string | null; flags?: string[] };
+export type Brief = { rid: number | null; grade: string | null; death: number | null; tabaqa: string | null; nisba?: string | null; nisbas?: string[]; flags?: string[] };
 
 /** يربط رواة الباحث (جدول narrators) بتراجم قاعدة الرواة: يعرّف كل إسناد موحَّد ويأخذ الأكثر تكرارًا من التعريفات المؤكدة */
 export async function mapNarrators(links: { route_id: number; location_id: number | null; position: number; narrator_id: number; display_name: string }[]) {
@@ -226,7 +226,7 @@ export async function mapNarrators(links: { route_id: number; location_id: numbe
     const rid = [...m.entries()].sort((a, b) => b[1] - a[1]).map(([r]) => r).find((r) => agrees(r, names.get(nid) ?? ""));
     if (!rid) continue;
     const inf = R.info(rid)!;
-    out[nid] = { rid, grade: sahaba.has(nid) ? "صحابي" : inf.grade, death: inf.death, tabaqa: inf.tabaqa, nisba: inf.nisbas.slice(-1)[0] ?? null, flags: inf.flags };
+    out[nid] = { rid, grade: sahaba.has(nid) ? "صحابي" : inf.grade, death: inf.death, tabaqa: inf.tabaqa, nisbas: inf.nisbas, nisba: inf.nisbas.slice(-1)[0] ?? null, flags: inf.flags };
   }
   for (const nid of sahaba) if (names.has(nid) && !out[nid]) out[nid] = { rid: null, grade: "صحابي", death: null, tabaqa: null };
   return out;
