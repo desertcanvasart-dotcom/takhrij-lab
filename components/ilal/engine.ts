@@ -39,7 +39,18 @@ export type Evidence = {
   route?: number;
   narrator?: number;
 };
+export type Judgment = {
+  id: number;
+  target: string;
+  subject: number;
+  author: string;
+  at: string;
+  outcome: string;
+  body: string;
+  reason: string;
+};
 export type Study = {
+  judgments?: Judgment[];
   id: number;
   title: string;
   routes: Route[];
@@ -61,6 +72,7 @@ export type Query = {
   links: Row[];
   sources: Row[];
   variants: Row[];
+  judgments?: Row[];
   critics: Row[];
   qarain: Row[];
 };
@@ -187,6 +199,22 @@ export function adapt(
   return {
     id: Number(d.cluster.id),
     title: str(d.cluster.hadith_title),
+    judgments: (d.judgments ?? []).map((j) => ({
+      id: Number(j.id),
+      target: str(j.target_type),
+      subject: Number(j.target_id),
+      author: str(j.by_whom),
+      at:
+        j.created_at instanceof Date
+          ? j.created_at.toISOString()
+          : str(j.created_at),
+      outcome: [j.status, j.rajih, j.degree]
+        .map(str)
+        .filter(Boolean)
+        .join(" · "),
+      body: str(j.verdict_text),
+      reason: str(j.reasoning),
+    })),
     routes,
     points,
     evidence,

@@ -18,6 +18,7 @@ export type Profile = {
 };
 export type Review = { issue: string; state: "deferred" | "reviewed" };
 export type Entry = {
+  revision?: Revision;
   site?: { person: number; place: string; kind: string; period: string };
   review?: Review;
   title: string;
@@ -188,61 +189,110 @@ export function readBook(raw: string, key: string): Entry[] {
     )
   )
     throw Error("Invalid notebook");
-  return file.entries.map(
-    ({ title, body, source, opinion, review, site }: Entry) => {
-      if (site !== undefined) {
-        if (
-          !site ||
-          opinion ||
-          review ||
-          !Number.isSafeInteger(site.person) ||
-          site.person <= 0 ||
-          typeof site.place !== "string" ||
-          !site.place.trim() ||
-          typeof site.period !== "string" ||
-          !["رحلة", "سكن", "وفاة", "مولد"].includes(site.kind) ||
-          !source.trim()
-        )
-          throw Error("Invalid location");
-        const { person, place, kind, period } = site;
-        return { title, body, source, site: { person, place, kind, period } };
-      }
-      if (review !== undefined) {
-        if (
-          opinion ||
-          !review ||
-          typeof review.issue !== "string" ||
-          !/^v3-[0-9a-f]{16}$/.test(review.issue) ||
-          !["deferred", "reviewed"].includes(review.state) ||
-          !body.trim() ||
-          !source.trim()
-        )
-          throw Error("Invalid review");
-        return {
-          title,
-          body,
-          source,
-          review: { issue: review.issue, state: review.state },
-        };
-      }
-      if (!opinion) return { title, body, source };
-      const { route, narrator, teacher, kind, critic } = opinion;
+  const seen = new Set<string>();
+  const parsed: Entry[] = file.entries.map((entry: Entry) => {
+    const { title, body, source, opinion, review, site } = entry;
+    const revision =
+      entry.revision === undefined
+        ? undefined
+        : parseRevision(entry.revision, entry);
+    if (revision) {
+      if (seen.has(revision.id)) throw Error("Duplicate decision");
+      seen.add(revision.id);
+    }
+    if (site !== undefined) {
       if (
-        !Number.isSafeInteger(route) ||
-        !Number.isSafeInteger(narrator) ||
-        (teacher != null && !Number.isSafeInteger(teacher)) ||
-        typeof kind !== "string" ||
-        typeof critic !== "string"
+        !site ||
+        opinion ||
+        review ||
+        !Number.isSafeInteger(site.person) ||
+        site.person <= 0 ||
+        typeof site.place !== "string" ||
+        !site.place.trim() ||
+        typeof site.period !== "string" ||
+        !["رحلة", "سكن", "وفاة", "مولد"].includes(site.kind) ||
+        !source.trim()
       )
-        throw Error("Invalid opinion");
+        throw Error("Invalid location");
+      const { person, place, kind, period } = site;
+      return { title, body, source, site: { person, place, kind, period } };
+    }
+    if (review !== undefined) {
+      if (
+        opinion ||
+        !review ||
+        typeof review.issue !== "string" ||
+        !/^v3-[0-9a-f]{16}$/.test(review.issue) ||
+        !["deferred", "reviewed"].includes(review.state) ||
+        !body.trim() ||
+        !source.trim()
+      )
+        throw Error("Invalid review");
       return {
         title,
         body,
         source,
-        opinion: { route, narrator, teacher, kind, critic },
+        review: { issue: review.issue, state: review.state },
+        ...(revision ? { revision } : {}),
       };
-    },
+    }
+    if (!opinion)
+      return revision
+        ? { title, body, source, revision }
+        : { title, body, source };
+    const { route, narrator, teacher, kind, critic } = opinion;
+    if (
+      !Number.isSafeInteger(route) ||
+      !Number.isSafeInteger(narrator) ||
+      (teacher != null && !Number.isSafeInteger(teacher)) ||
+      typeof kind !== "string" ||
+      typeof critic !== "string"
+    )
+      throw Error("Invalid opinion");
+    return {
+      title,
+      body,
+      source,
+      opinion: { route, narrator, teacher, kind, critic },
+    };
+  });
+  const graph = new Map(
+    parsed.filter((e) => threadOf(e)).map((e) => [versionId(e), e]),
   );
+  const done = new Set<string>();
+  for (const [id, e] of graph) {
+    const r = e.revision;
+    if (!r) {
+      done.add(id);
+      continue;
+    }
+    for (const ref of [...r.parents, ...(r.restored ? [r.restored] : [])]) {
+      const linked = graph.get(ref);
+      if (!linked || threadOf(linked) !== r.thread)
+        throw Error("Invalid decision link");
+    }
+  }
+  // Validate arbitrary import order without recursive traversal of untrusted data.
+  const pending = new Map<string, string[]>();
+  const counts = new Map<string, number>();
+  for (const [id, e] of graph) {
+    const r = e.revision;
+    if (!r) continue;
+    const refs = [...r.parents, ...(r.restored ? [r.restored] : [])];
+    counts.set(id, refs.length);
+    if (!refs.length) done.add(id);
+    for (const ref of refs) {
+      if (!pending.has(ref)) pending.set(ref, []);
+      pending.get(ref)!.push(id);
+    }
+  }
+  for (const id of done)
+    for (const next of pending.get(id) ?? []) {
+      counts.set(next, counts.get(next)! - 1);
+      if (!counts.get(next)) done.add(next);
+    }
+  if (done.size !== graph.size) throw Error("Circular history");
+  return parsed;
 }
 
 // Treat replacements as removal + addition. Preserve both variants on concurrent edits.
@@ -252,8 +302,10 @@ export function mergeNotes(base: Entry[], local: Entry[], remote: Entry[]) {
     here = new Set(local.map(token));
   const result = new Map<string, Entry>();
   for (const e of remote)
-    if (!original.has(token(e)) || here.has(token(e))) result.set(token(e), e);
-  for (const e of local) if (!original.has(token(e))) result.set(token(e), e);
+    if (e.revision || !original.has(token(e)) || here.has(token(e)))
+      result.set(token(e), e);
+  for (const e of local)
+    if (e.revision || !original.has(token(e))) result.set(token(e), e);
   return [...result.values()];
 }
 
@@ -355,6 +407,7 @@ export function investigation(
       ]),
     ]),
   );
+  const current = currentDecisions(entries);
   const issues = checks.map((finding, index) => {
     const members = finding.groups.flatMap((g) => g.routes);
     const evidence = records.flatMap((e) => {
@@ -400,7 +453,7 @@ export function investigation(
         )
         .sort(),
     ]);
-    const notes = entries.filter((e) => e.review?.issue === id);
+    const notes = current.filter((e) => e.review?.issue === id);
     const state: Review["state"] | "conflict" | "open" =
       notes.length > 1 ? "conflict" : (notes[0]?.review?.state ?? "open");
     return {
@@ -655,4 +708,108 @@ export function decisionGaps(input: {
     if (!answer.trim()) gaps.push("ناقش الوجه المخالف وإمكان الجمع");
   }
   return gaps;
+}
+
+export type Revision = {
+  id: string;
+  thread: string;
+  parents: string[];
+  at: string;
+  outcome: string;
+  reason: string;
+  restored: string;
+};
+export function versionId(entry: Entry) {
+  return (
+    entry.revision?.id ??
+    marker([
+      entry.title,
+      entry.body,
+      entry.source,
+      entry.review?.issue,
+      entry.review?.state,
+    ])
+  );
+}
+export function balanceThread(title: string) {
+  return "balance:" + marker(title);
+}
+export function threadOf(e: Entry) {
+  if (e.revision) return e.revision.thread;
+  if (e.review) return "review:" + e.review.issue;
+  if (e.title.startsWith("ميزان الترجيح · ") && e.body.includes("قرار الباحث"))
+    return balanceThread(e.title);
+  return "";
+}
+export function currentDecisions(entries: Entry[]) {
+  const superseded = new Set(
+    entries.flatMap(
+      (e) => e.revision?.parents.map((p) => threadOf(e) + "/" + p) ?? [],
+    ),
+  );
+  return entries.filter(
+    (e) => !superseded.has(threadOf(e) + "/" + versionId(e)),
+  );
+}
+export function revise(
+  entries: Entry[],
+  entry: Entry,
+  thread: string,
+  outcome: string,
+  reason: string,
+  restored = "",
+): Entry {
+  const parents = currentDecisions(
+    entries.filter((e) => threadOf(e) === thread),
+  )
+    .map(versionId)
+    .sort();
+  return {
+    ...entry,
+    revision: {
+      id: crypto.randomUUID(),
+      thread,
+      parents,
+      at: new Date().toISOString(),
+      outcome: outcome.trim(),
+      reason: reason.trim(),
+      restored,
+    },
+  };
+}
+const validId = (s: unknown) =>
+  typeof s === "string" &&
+  /^(?:v3-[0-9a-f]{16}|[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.test(
+    s,
+  );
+function parseRevision(r: Revision, entry: Entry): Revision {
+  if (
+    !r ||
+    !validId(r.id) ||
+    r.id.length !== 36 ||
+    typeof r.thread !== "string" ||
+    !/^(?:review:v3-[a-f0-9]{16}|balance:v3-[a-f0-9]{16}|personal:[a-f0-9-]{36}|record:[1-9]\d*)$/.test(
+      r.thread,
+    ) ||
+    (entry.review
+      ? r.thread !== "review:" + entry.review.issue
+      : r.thread.startsWith("review:")) ||
+    !Array.isArray(r.parents) ||
+    r.parents.some((p) => !validId(p) || p === r.id) ||
+    typeof r.at !== "string" ||
+    !Number.isFinite(Date.parse(r.at)) ||
+    typeof r.outcome !== "string" ||
+    !r.outcome.trim() ||
+    typeof r.reason !== "string" ||
+    !r.reason.trim() ||
+    (r.restored !== "" && !validId(r.restored)) ||
+    !entry.title.trim() ||
+    !entry.source.trim() ||
+    !entry.body.trim() ||
+    entry.site ||
+    entry.opinion
+  )
+    throw Error("Invalid decision revision");
+  const { id, thread, parents, at, outcome, reason, restored } = r;
+  return { id, thread, parents, at, outcome, reason, restored };
 }

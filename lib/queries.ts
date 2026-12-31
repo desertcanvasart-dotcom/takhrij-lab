@@ -108,7 +108,19 @@ export async function getMadar(cid: number) {
     select distinct on (l.route_id, i.evidence) r.slug as route, l.mention_text, n.display_name as candidate, i.evidence_kind, i.evidence, i.strength, i.status
     from identifications i join route_links l on l.id = i.route_link_id join routes r on r.id = l.route_id
     join narrators n on n.id = i.candidate_id where r.cluster_id = any(${ids})`;
-  const [judgment] = await sql`select * from judgments where target_type = 'مخرج' and target_id = ${cid} order by created_at desc limit 1`;
+  // Include historical records for the current study and its route subtree only.
+  const judgments = await sql`select j.* from judgments j where
+    (j.target_type = 'مخرج' and j.target_id = any(${ids}))
+    or (j.target_type = 'حديث' and j.target_id = ${cluster.hadith_id})
+    or (j.target_type = 'طريق' and j.target_id = any(${routeIds}))
+    or (j.target_type = 'لفظة' and exists (select 1 from variant_points v
+      where v.id = j.target_id and v.hadith_id = ${cluster.hadith_id} and (v.cluster_id is null or v.cluster_id = any(${ids}))))
+    or (j.target_type = 'صلة' and exists (select 1 from pair_facts f
+      join route_links a on a.narrator_id = f.student_id
+      join route_links b on b.route_id = a.route_id and b.position = a.position+1 and b.narrator_id = f.teacher_id
+      where f.id = j.target_id and a.route_id = any(${routeIds}) and a.location_id is null and b.location_id is null))
+    order by j.created_at desc nulls last, j.id desc`;
+  const judgment = judgments.find(j => j.target_type === "مخرج" && j.target_id === cid);
 
   const ikhtilatStudents = await sql`select narrator_id, student_id, timing, source, heard_year, heard_place, disputed from ikhtilat_students
     where narrator_id = any(${narratorIds})`;
@@ -117,7 +129,7 @@ export async function getMadar(cid: number) {
     (select json_agg(json_build_object('place',p.place,'kind',p.kind,'period',p.period,'source',p.source))
       from narrator_places p where p.narrator_id=n.id) as places
     from narrators n where n.id = any(${narratorIds})`;
-  return { profiles, cluster, parent, children, routes, links, sources, variants, critics, qarain, issues, pairs, identifications, judgment, ikhtilatStudents };
+  return { profiles, cluster, parent, children, routes, links, sources, variants, critics, qarain, issues, pairs, identifications, judgment, judgments, ikhtilatStudents };
 }
 
 /** المدار: أعمق راوٍ مشترك بين أكثر الطرق (دون الصحابي) */
