@@ -455,3 +455,21 @@
 .ilal28 .cm-usage { background:var(--paper); padding:.8rem; border-radius:10px; }
 .ilal28 .cm-usage summary { color:var(--accent); margin-top:.45rem; }
 .ilal28 .cm-usage .il-scroll > div { border-top:1px solid var(--line); padding-block:.6rem; }
+
+.ilal28 #solitary {
+  scroll-margin-top: 7rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .8rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.ilal28 .sol-layers { display:grid; gap:.4rem; }
+.ilal28 .sol-layers button {
+  margin:0; padding:.7rem; border-radius:10px; background:var(--paper);
+  display:flex; flex-wrap:wrap; justify-content:space-between; gap:.4rem; text-align:start;
+}
+.ilal28 .sol-layers button[aria-pressed="true"] {
+  background:var(--accent-bg); border-color:var(--accent);
+}
+.ilal28 #solitary summary {color:var(--accent)}

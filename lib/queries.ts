@@ -100,7 +100,7 @@ export async function getMadar(cid: number) {
     where ei.location_id = any(${locIds}) order by ei.id`;
 
   const narratorIds = [...new Set(links.map((l) => l.narrator_id))];
-  const sharedCritics = await sql`select c.id,c.critic,c.text_verbatim,c.via,c.reason,c.target_id,c.scope_teacher_id,c.verdict_kind,c.explained,
+  const sharedCritics = await sql`select c.id,c.is_researcher,c.critic,c.text_verbatim,c.via,c.reason,c.target_id,c.scope_teacher_id,c.verdict_kind,c.explained,
     w.title as work,lo.volume,lo.page,lo.hadith_no from critic_statements c
     left join locations lo on lo.id=c.location_id left join works w on w.id=lo.work_id
     where c.target_type='راو' and c.target_id=any(${narratorIds}) order by c.id`;
@@ -215,7 +215,7 @@ export async function narratorImpact(id:number) {
 }
 
 // Read each route once, retaining distinct witness IDs and their own citations.
-export async function supportPaths(after:number,only:number|null) {
+export async function supportPaths(after:number,only:number|null,hadith:number|null=null) {
  return sql`select r.id,coalesce(r.slug,r.id::text) as code,r.cluster_id as cluster,r.hadith_id as hadith,h.title,
  c.sahabi_id as companion,r.sahabi_as_named as naming,r.status,r.kind,to_jsonb(r)->>'usable' as usable,r.wording,
  coalesce((select json_agg(json_build_object('id',l.narrator_id,'companion',n.is_sahabi,'name',coalesce(n.display_name,l.mention_text,''),'position',l.position) order by l.position)
@@ -229,7 +229,7 @@ export async function supportPaths(after:number,only:number|null) {
  left join editions e on e.id=lo.edition_id left join witnesses wi on wi.location_id=lo.id
  where rs.route_id=r.id and not exists(select 1 from location_links ll where ll.a=lo.id)),'[]'::json) as texts
  from routes r join hadiths h on h.id=r.hadith_id left join clusters c on c.id=r.cluster_id
- where r.id>${after} and (${only}::int is null or r.id=${only}) order by r.id limit 200`;
+ where r.id>${after} and (${only}::int is null or r.id=${only}) and (${hadith}::int is null or r.hadith_id=${hadith}) order by r.id limit 200`;
 }
 
 // One row per recorded statement. Avoid multiplying a narrator's statement
