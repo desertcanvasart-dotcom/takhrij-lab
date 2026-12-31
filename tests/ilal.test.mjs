@@ -124,10 +124,79 @@ console.log("Research checks passed.");
 
 const { mergeNotes } = await import("../components/ilal/research.ts");
 const original = { title: "بحث", body: "أصل", source: "كتاب" };
-const first = { ...original, body: "أ" }, second = { ...original, body: "ب" };
+const first = { ...original, body: "أ" },
+  second = { ...original, body: "ب" };
 assert.deepEqual(mergeNotes([], [original], [original]), [original]);
 assert.deepEqual(mergeNotes([original], [first], [second]), [second, first]);
 assert.deepEqual(mergeNotes([original], [original], []), []);
 assert.deepEqual(mergeNotes([original], [], [original, second]), [second]);
 assert.deepEqual(mergeNotes([original], [first], []), [first]);
 console.log("Notebook merge checks passed.");
+
+const { investigation } = await import("../components/ilal/research.ts");
+const investigate = (study, entries = []) =>
+  investigation(study, scan(study), entries);
+const caseData = { ...s, id: 991, evidence: [] };
+const initial = investigate(caseData);
+assert.equal(initial.done, 0);
+assert.equal(initial.people.length, 4);
+assert.equal(investigate({ ...caseData, routes: [] }).percent, null);
+const issue = initial.issues[0].id;
+const review = { ...original, review: { issue, state: "reviewed" } };
+const roundtrip = readBook(
+  JSON.stringify({ key: "sample", entries: [review] }),
+  "sample",
+);
+assert.deepEqual(roundtrip, [review]);
+assert.equal(investigate(caseData, roundtrip).done, 1);
+assert.equal(investigate({ ...caseData, id: 992 }, roundtrip).done, 0);
+assert.equal(
+  investigate({ ...caseData, routes: [...s.routes].reverse() }, roundtrip).done,
+  1,
+);
+assert.equal(
+  investigate(
+    {
+      ...caseData,
+      evidence: [{ label: "x", body: "y", source: "z", route: a.id }],
+    },
+    roundtrip,
+  ).done,
+  0,
+);
+assert.equal(
+  investigate(
+    {
+      ...caseData,
+      evidence: [{ label: "x", body: "y", source: "z", route: 5678 }],
+    },
+    roundtrip,
+  ).done,
+  1,
+);
+assert.equal(
+  investigate(caseData, [review, { ...review, body: "other" }]).issues[0].state,
+  "conflict",
+);
+assert.equal(
+  investigate(caseData, [{ ...review, review: { issue, state: "deferred" } }])
+    .done,
+  0,
+);
+assert.throws(() =>
+  readBook(
+    JSON.stringify({ key: "sample", entries: [{ ...review, body: "" }] }),
+    "sample",
+  ),
+);
+console.log("Investigation dashboard checks passed.");
+const contextual = investigation(caseData, scan(caseData), [], {
+  profiles: { 1: { born: 190, died: 222 }, 5: { born: 90, died: 150 } },
+  hearing: [
+    { student: 1, teacher: 5, text: "matched" },
+    { student: 5, teacher: 1, text: "reversed" },
+  ],
+});
+assert(contextual.issues.some((i) => i.finding.title.includes("تواريخ")));
+assert(contextual.issues[0].evidence.some((x) => x.e.body === "matched"));
+assert(!contextual.issues[0].evidence.some((x) => x.e.body === "reversed"));

@@ -1,4 +1,4 @@
-import type { Evidence, Person, Route, Row, Study } from "./engine";
+import type { Finding, Evidence, Person, Route, Row, Study } from "./engine";
 
 export type Policy = {
   key: string;
@@ -16,7 +16,9 @@ export type Profile = {
   earliestDeath: number | null;
   source: string;
 };
+export type Review = { issue: string; state: "deferred" | "reviewed" };
 export type Entry = {
+  review?: Review;
   title: string;
   body: string;
   source: string;
@@ -162,7 +164,25 @@ export function readBook(raw: string, key: string): Entry[] {
     )
   )
     throw Error("Invalid notebook");
-  return file.entries.map(({ title, body, source, opinion }: Entry) => {
+  return file.entries.map(({ title, body, source, opinion, review }: Entry) => {
+    if (review !== undefined) {
+      if (
+        opinion ||
+        !review ||
+        typeof review.issue !== "string" ||
+        !/^v3-[0-9a-f]{16}$/.test(review.issue) ||
+        !["deferred", "reviewed"].includes(review.state) ||
+        !body.trim() ||
+        !source.trim()
+      )
+        throw Error("Invalid review");
+      return {
+        title,
+        body,
+        source,
+        review: { issue: review.issue, state: review.state },
+      };
+    }
     if (!opinion) return { title, body, source };
     const { route, narrator, teacher, kind, critic } = opinion;
     if (
@@ -192,4 +212,175 @@ export function mergeNotes(base: Entry[], local: Entry[], remote: Entry[]) {
     if (!original.has(token(e)) || here.has(token(e))) result.set(token(e), e);
   for (const e of local) if (!original.has(token(e))) result.set(token(e), e);
   return [...result.values()];
+}
+
+// Compact change marker, not an identity or authorization credential.
+// A changed set of routes, citations or applicable evidence needs fresh review.
+function marker(value: unknown) {
+  let a = 2166136261,
+    b = 5381;
+  const text = JSON.stringify(value);
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 16777619);
+    b = Math.imul(b, 33) ^ c;
+  }
+  return (
+    "v3-" + [a, b].map((n) => (n >>> 0).toString(16).padStart(8, "0")).join("")
+  );
+}
+
+export function investigation(
+  study: Study,
+  findings: Finding[],
+  entries: Entry[],
+  context?: Context,
+) {
+  const routes = study.routes.filter((r) => !r.excluded);
+  const checks = [...findings];
+  function gap(title: string, guide: string, missing: Route[]) {
+    if (missing.length)
+      checks.push({
+        kind: "توثيق",
+        title,
+        guide,
+        groups: [{ label: title, routes: missing }],
+        unknown: 0,
+      });
+  }
+  gap(
+    "طرق بلا إحالة",
+    "ابحث عن أصل الطريق ودوّن المرجع أو سبب تعذّر الوصول إليه.",
+    routes.filter((r) => !r.sources.length),
+  );
+  gap(
+    "أسانيد تحتاج إلى استكمال",
+    "راجع ترتيب الرواة وهوياتهم في الأصل قبل المقارنة.",
+    routes.filter((r) => !r.chain.length),
+  );
+  gap(
+    "طرق بلا شاهد نصّي",
+    "راجع النص في المصدر. لا تستدل بغياب الشاهد هنا على غياب اللفظ في الأصل.",
+    routes.filter((r) => !r.text),
+  );
+  const records = [...study.evidence];
+  if (context) {
+    const profiles = context.profiles;
+    for (const { a, b } of edges(routes)) {
+      const label = a.name + " عن " + b.name;
+      const scope = { narrator: a.id, teacher: b.id, label };
+      for (const row of context.hearing) {
+        if (row.student === a.id && row.teacher === b.id && row.text)
+          records.push({
+            ...scope,
+            scope: "سجل السماع والاختلاط",
+            body: row.text,
+            source: "سجل الصلة · " + label,
+          });
+      }
+      const period = chronology(profiles[a.id], profiles[b.id]);
+      if (period.startsWith("تعارض") || period.startsWith("راجع")) {
+        const alert = {
+          ...scope,
+          body: period,
+          source: join(profiles[a.id]?.source, profiles[b.id]?.source),
+          scope: "مقارنة التواريخ",
+        };
+        records.push(alert);
+        gap(
+          "تحقّق من تواريخ " + label,
+          period + " · راجع تاريخَي الميلاد والوفاة وهوية الراويين.",
+          routes.filter((r) => relevant(alert, r)),
+        );
+      }
+    }
+  }
+  const routeKeys = new Map(
+    routes.map((r) => [
+      r.id,
+      marker([
+        r.id,
+        r.code,
+        r.status,
+        r.kind,
+        r.wording,
+        r.naming,
+        r.note,
+        r.text,
+        r.chain.map((p) => p.id),
+        [...r.sources].sort(),
+      ]),
+    ]),
+  );
+  const issues = checks.map((finding, index) => {
+    const members = finding.groups.flatMap((g) => g.routes);
+    const evidence = records.flatMap((e) => {
+      const matched = members.filter((r) => relevant(e, r));
+      if (!matched.length || !e.body.trim()) return [];
+      const scoped = e.route != null || e.narrator != null || e.teacher != null;
+      return [{ e, matched, scoped }];
+    });
+    const chains = new Map<string, string[]>();
+    for (const r of members) {
+      if (!r.chain.length) continue;
+      const path = r.chain.map((p) => p.id).join("/");
+      const codes = chains.get(path) ?? [];
+      codes.push(r.code);
+      chains.set(path, codes);
+    }
+    const repeated = [...chains.values()].filter((codes) => codes.length > 1);
+    const id = marker([
+      study.id,
+      finding.kind,
+      finding.title,
+      finding.groups
+        .map((g) =>
+          JSON.stringify([
+            g.label,
+            g.routes.map((r) => routeKeys.get(r.id)).sort(),
+          ]),
+        )
+        .sort(),
+      evidence
+        .map(({ e }) =>
+          marker([
+            e.label,
+            e.body,
+            e.source,
+            e.route,
+            e.narrator,
+            e.teacher,
+            e.kind,
+            e.scope,
+            e.explained,
+          ]),
+        )
+        .sort(),
+    ]);
+    const notes = entries.filter((e) => e.review?.issue === id);
+    const state: Review["state"] | "conflict" | "open" =
+      notes.length > 1 ? "conflict" : (notes[0]?.review?.state ?? "open");
+    return {
+      id,
+      finding,
+      index: index < findings.length ? index : null,
+      members,
+      repeated,
+      evidence,
+      notes,
+      state,
+    };
+  });
+  const unique = [...new Map(issues.map((x) => [x.id, x])).values()];
+  const done = unique.filter((x) => x.state === "reviewed").length;
+  return {
+    issues: unique,
+    done,
+    percent: unique.length ? Math.floor((100 * done) / unique.length) : null,
+    routes,
+    sources: [...new Set(routes.flatMap((r) => r.sources))],
+    people: [
+      ...new Map(routes.flatMap((r) => r.chain).map((p) => [p.id, p])).values(),
+    ],
+  };
 }
