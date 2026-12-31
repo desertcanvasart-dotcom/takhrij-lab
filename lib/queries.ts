@@ -63,6 +63,9 @@ export async function getMadar(cid: number) {
       rs.via_text, vw.title as via_work, vw.author_death as via_death,
       exists(select 1 from location_links ll where ll.a = lo.id) as superseded,
       (select string_agg(o.cited_as, '، ') from location_links ll join locations o on o.id = ll.a where ll.b = lo.id) as khalid_ref,
+      (select json_agg(json_build_object('id', wi.id, 'raw', wi.raw_text, 'matn', wi.matn_text,
+               'omitted', to_jsonb(wi)->>'matn_omitted') order by wi.id)
+         from witnesses wi where wi.location_id = lo.id) as transcriptions,
       (select json_build_object('raw', wi.raw_text, 'isnad', wi.isnad_text, 'matn', wi.matn_text)
          from witnesses wi where wi.location_id = lo.id order by wi.id limit 1) as witness
     from route_sources rs join locations lo on lo.id = rs.location_id join works w on w.id = lo.work_id
