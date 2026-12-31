@@ -33,7 +33,13 @@ export type Entry = {
 export type Context = {
   profiles: Record<number, Profile>;
   policies: Policy[];
-  hearing: { student: number; teacher: number; text: string }[];
+  hearing: {
+    student: number;
+    teacher: number;
+    text: string;
+    source?: string;
+    timing?: boolean;
+  }[];
 };
 const join = (...args: unknown[]) => args.filter(Boolean).join(" · ");
 export function researchData(
@@ -67,11 +73,14 @@ export function researchData(
       ...pairs.map((x) => ({
         student: Number(x.student_id),
         teacher: Number(x.teacher_id),
+        source: join(x.source),
         text: join(x.hearing, x.relation, x.evidence, x.source),
       })),
       ...changes.map((x) => ({
         student: Number(x.student_id),
         teacher: Number(x.narrator_id),
+        source: join(x.source),
+        timing: true,
         text: join(x.timing, x.heard_year, x.heard_place, x.source),
       })),
     ],
@@ -383,4 +392,233 @@ export function investigation(
       ...new Map(routes.flatMap((r) => r.chain).map((p) => [p.id, p])).values(),
     ],
   };
+}
+
+export type BalanceItem = {
+  category: string;
+  title: string;
+  body: string;
+  source: string;
+  scope: string;
+};
+export type Direction = "first" | "second" | "both" | "reserve";
+export type Assessment = { direction: Direction; reason: string };
+export function balance(
+  study: Study,
+  context: Context,
+  a: Route,
+  b: Route,
+  finding?: Finding,
+) {
+  const pair = [a, b];
+  const sides = pair.map((route) => {
+    const group = finding?.groups.find((g) =>
+      g.routes.some((r) => r.id === route.id),
+    );
+    const members = (group?.routes ?? [route]).filter((r) => !r.excluded);
+    const signatures = new Map<string, string[]>();
+    for (const r of members) {
+      const ids = r.chain.map((p) => p.id);
+      if (!ids.length || new Set(ids).size !== ids.length) continue;
+      const key = ids.join("/");
+      signatures.set(key, [...(signatures.get(key) ?? []), r.code]);
+    }
+    const missing = members.length - [...signatures.values()].flat().length;
+    const gaps = [
+      !route.sources.length && "لا إحالة مسجّلة",
+      !route.matns?.length && "لا متن منقول للمقارنة",
+      !route.chain.length && "السند غير مكتمل",
+      new Set(route.chain.map((p) => p.id)).size !== route.chain.length &&
+        "تكرّر معرّف راوٍ",
+      route.chain.some((p) => !p.grade) && "لم تتوفر مراتب جميع الرواة",
+    ].filter(Boolean);
+    return { route, group, members, signatures, missing, gaps };
+  });
+  const shared = [...sides[0].signatures.keys()].filter((k) =>
+    sides[1].signatures.has(k),
+  );
+  // Compare immediate pupils only where the same teacher occurs unambiguously on both sides.
+  const teachers = a.chain.filter((t) =>
+    pair.every(
+      (r) =>
+        r.chain.findIndex((p) => p.id === t.id) > 0 &&
+        r.chain.filter((p) => p.id === t.id).length === 1,
+    ),
+  );
+  const branches = teachers.map((teacher) => {
+    const groups = sides.map((side) => {
+      const pupils = new Map<number, { name: string; codes: string[] }>();
+      for (const r of side.members) {
+        const index = r.chain.findIndex((p) => p.id === teacher.id);
+        if (
+          index < 1 ||
+          new Set(r.chain.map((p) => p.id)).size !== r.chain.length
+        )
+          continue;
+        const student = r.chain[index - 1];
+        const row = pupils.get(student.id) ?? { name: student.name, codes: [] };
+        row.codes.push(r.code);
+        pupils.set(student.id, row);
+      }
+      return pupils;
+    });
+    const common = [...groups[0].keys()].filter((id) => groups[1].has(id));
+    return { teacher, groups, common };
+  });
+  const rows = new Map<string, BalanceItem>();
+  const add = (
+    category: string,
+    title: string,
+    body: string,
+    source: string,
+    scope: string,
+  ) => {
+    if (!body.trim()) return;
+    const item = { category, title, body, source, scope };
+    rows.set(JSON.stringify(item), item);
+  };
+  const codes = (rs: Route[]) => rs.map((r) => r.code).join("، ");
+  for (const e of study.evidence) {
+    const applicable = pair.filter((r) => relevant(e, r));
+    if (!applicable.length) continue;
+    const specific =
+      e.route != null ||
+      e.narrator != null ||
+      e.teacher != null ||
+      e.cluster != null;
+    add(
+      e.scope === "دفتر الباحث"
+        ? "دفتر الباحث"
+        : e.scope
+          ? "أقوال النقاد"
+          : "القرائن المسجّلة",
+      evidenceLabel(e, study),
+      e.body,
+      e.source,
+      specific ? codes(applicable) : "سياق عام",
+    );
+  }
+  for (const r of pair) {
+    for (const w of r.matns ?? [])
+      add(
+        "المتون",
+        "شاهد " + w.id,
+        w.text + (w.omitted ? " · " + w.omitted : ""),
+        w.source,
+        r.code,
+      );
+    if (r.note) add("ملاحظات الطرق", "ملاحظة الطريق", r.note, "", r.code);
+  }
+  const people = new Map(pair.flatMap((r) => r.chain).map((p) => [p.id, p]));
+  for (const p of people.values()) {
+    const scope = codes(pair.filter((r) => r.chain.some((x) => x.id === p.id)));
+    if (p.grade || p.flags?.length)
+      add(
+        "الضبط والاختصاص",
+        p.name,
+        join(p.grade, p.flags?.join("، ")),
+        p.grade
+          ? "قاعدة الرواة · " + p.name + (p.rid ? " · سجل " + p.rid : "")
+          : "",
+        scope,
+      );
+  }
+  for (const { a: x, b: y, codes: rs } of edges(pair)) {
+    const title = x.name + " عن " + y.name,
+      scope = rs.join("، ");
+    const student = context.profiles[x.id],
+      teacher = context.profiles[y.id];
+    for (const row of context.hearing)
+      if (row.student === x.id && row.teacher === y.id)
+        add(
+          row.timing ? "زمن السماع والاختلاط" : "السماع والاتصال",
+          title,
+          row.text,
+          row.source ?? "",
+          scope,
+        );
+    const span = chronology(student, teacher);
+    if (
+      span.startsWith("أوسع") ||
+      span.startsWith("تعارض") ||
+      span.startsWith("راجع")
+    )
+      add(
+        "الزمن والبلد",
+        title,
+        span,
+        join(student?.source, teacher?.source),
+        scope,
+      );
+    if (
+      student?.places.some((p) =>
+        teacher?.places.some((q) => q.place === p.place),
+      )
+    ) {
+      const places = [...student.places, ...teacher.places].filter(
+        (p) =>
+          student.places.some((s) => s.place === p.place) &&
+          teacher.places.some((t) => t.place === p.place),
+      );
+      add(
+        "الزمن والبلد",
+        title,
+        geography(student, teacher),
+        [...new Set(places.map((p) => p.source).filter(Boolean))].join("، "),
+        scope,
+      );
+    }
+  }
+  const comparable =
+    !finding ||
+    !!(sides[0].group && sides[1].group && sides[0].group !== sides[1].group);
+  return { sides, shared, branches, comparable, items: [...rows.values()] };
+}
+
+export function decisionGaps(input: {
+  decision: string;
+  strong: Direction | "";
+  equal: boolean;
+  incompatible: boolean;
+  verified: boolean;
+  comparable: boolean;
+  source: string;
+  note: string;
+  answer: string;
+  chosen: (Assessment & { item: BalanceItem })[];
+}) {
+  const {
+    decision,
+    strong,
+    equal,
+    incompatible,
+    verified,
+    comparable,
+    source,
+    note,
+    answer,
+    chosen,
+  } = input;
+  const gaps: string[] = [];
+  if (!note.trim()) gaps.push("اكتب تعليل القرار");
+  if (
+    !source.trim() &&
+    (!chosen.length || chosen.some((c) => !c.item.source.trim()))
+  )
+    gaps.push("وثّق المستند الناقص");
+  if (chosen.some((c) => !c.reason.trim()))
+    gaps.push("بيّن دلالة كل قرينة مختارة");
+  if (decision === "جمع" && incompatible)
+    gaps.push("راجع التعارض بين الجمع وتعذّره");
+  if (decision === "ترجيح") {
+    if (!comparable)
+      gaps.push("اختر طريقين من وجهين مختلفين أو انتقل للمقارنة الحرّة");
+    if (!verified) gaps.push("راجع الأصول وهوية الرواة");
+    if (equal) gaps.push("راجع التعارض بين التكافؤ والترجيح");
+    if (!strong) gaps.push("عيّن الطريق الراجح");
+    else if (!chosen.some((c) => c.direction === strong))
+      gaps.push("عيّن قرينة تؤيّد الطريق المختار");
+    if (!answer.trim()) gaps.push("ناقش الوجه المخالف وإمكان الجمع");
+  }
+  return gaps;
 }

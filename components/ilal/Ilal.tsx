@@ -1,7 +1,6 @@
 "use client";
 import { useMemo, useState, useEffect } from "react";
 import {
-  assess,
   branches,
   hubs,
   locate,
@@ -9,253 +8,21 @@ import {
   variants,
   type Study,
   type Route,
-  type Checks,
   type Evidence,
 } from "./engine";
-import {
-  Notebook,
-  Connections,
-  Critics,
-  useBook,
-  download,
-  type Save,
-} from "./Panels";
-import { relevant, evidenceLabel, type Context } from "./research";
+import { Notebook, Connections, Critics, useBook } from "./Panels";
+import Balance from "./Balance";
+import { type Context } from "./research";
 import Dashboard from "./Dashboard";
 import "./ilal.css";
 
 type Pick = { study: Study; context: Context };
-const empty: Checks = {
-  incompatible: false,
-  equal: false,
-  stronger: false,
-  grade: "",
-  verified: false,
-};
-const checks = [
-  ["verified", "راجعت الأصول وهوية الرواة"],
-  ["incompatible", "تعذّر الجمع بعد فحص السياق"],
-  ["equal", "تكافأت الأوجه وتعذّر الترجيح"],
-] as const;
 function citations(r: Route) {
   return r.sources.join("، ") || "مصدر غير موثّق";
 }
-function Review({
-  study,
-  a,
-  b,
-  title,
-  detail,
-  record,
-  context,
-}: {
-  record: Save;
-  context: Context;
-  study: Study;
-  a: Route;
-  b: Route;
-  title: string;
-  detail: string;
-}) {
-  const [c, set] = useState(empty),
-    [strong, prefer] = useState(""),
-    [note, write] = useState(""),
-    [source, cite] = useState(""),
-    [decision, choose] = useState("توقف");
-  const [selected, select] = useState<number[]>([]);
-  const evidence = study.evidence.filter(
-    (e) => relevant(e, a) || relevant(e, b),
-  );
-  const policy = context.policies.find((p) => p.key === "shadh_munkar");
-  const policyText = policy?.value || "لم يُعتمد اصطلاح";
-
-  const clue =
-    strong &&
-    c.grade &&
-    c.verified &&
-    c.incompatible &&
-    !c.equal &&
-    policyText !== "متغايران"
-      ? "راجع اصطلاح الشاذ والمنكر · " + policyText
-      : assess({ ...c, stronger: !!strong });
-  const blocked =
-    (c.equal && !!strong) ||
-    !note.trim() ||
-    !source.trim() ||
-    (decision === "ترجيح" && (!strong || c.equal || !c.verified)) ||
-    (decision === "جمع" && c.incompatible);
-  function save(toBook = false) {
-    if (blocked) return;
-    const report = [
-      "مختبر التخريج · دراسة العلل",
-      study.title,
-      "المدار رقم " + study.id,
-      title,
-      detail,
-      locate(a, b),
-      ...[a, b].map((r) =>
-        [
-          r.code,
-          r.status,
-          r.kind,
-          r.chain.map((n) => n.name).join(" عن "),
-          r.wording,
-          r.chain
-            .filter((n) => n.grade)
-            .map((n) => n.name + " · " + n.grade)
-            .join("، "),
-          citations(r),
-        ].join(" · "),
-      ),
-      "القرائن المختارة",
-      ...selected.map((i) =>
-        [
-          evidenceLabel(evidence[i], study),
-          evidence[i].body,
-          evidence[i].source,
-        ].join(" · "),
-      ),
-      ...checks.filter(([k]) => c[k]).map(([, text]) => text),
-      strong ? "الأرجح عند الباحث · " + strong : "",
-      c.grade ? "حال المخالف · " + c.grade : "",
-      "تنبيه للفحص · " + clue,
-      "قرار الباحث · " + decision,
-      note,
-      source,
-      window.location.href.split("#")[0],
-      policyText,
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-    if (toBook)
-      record({
-        title,
-        body: report,
-        source: [
-          a.code,
-          citations(a),
-          b.code,
-          citations(b),
-          ...selected.map((i) => evidence[i].source),
-        ].join(" · "),
-      });
-    else
-      download("ilal-" + study.id + "-" + a.id + "-" + b.id + ".txt", report);
-  }
-  return (
-    <details className="il-review">
-      <summary>
-        الموازنة والترجيح · {evidence.length} من الأقوال والقرائن المتاحة
-      </summary>
-      <p>اختر ما ينطبق على هذه المقارنة. تشمل القائمة قرائن عامة للمدار.</p>
-      <div className="il-scroll">
-        {evidence.map((e, i) => (
-          <label key={i}>
-            <input
-              type="checkbox"
-              checked={selected.includes(i)}
-              onChange={(t) =>
-                select(
-                  t.target.checked
-                    ? [...selected, i]
-                    : selected.filter((n) => n !== i),
-                )
-              }
-            />
-            <span>
-              <b>{evidenceLabel(e, study)}</b> · {e.body}
-              <small>{e.source}</small>
-            </span>
-          </label>
-        ))}
-      </div>
-      <div className="il-row">
-        {checks.map(([key, text]) => (
-          <label key={key}>
-            <input
-              type="checkbox"
-              checked={c[key]}
-              onChange={(t) => set({ ...c, [key]: t.target.checked })}
-            />
-            {text}
-          </label>
-        ))}
-      </div>
-      <div className="il-row">
-        <label>
-          الأحفظ أو الأثبت في هذا الوجه
-          <select
-            value={strong}
-            onChange={(t) => {
-              prefer(t.target.value);
-              set({ ...c, grade: "" });
-            }}
-          >
-            <option value="">لم يتعيّن</option>
-            {[a, b].map((r) => (
-              <option key={r.id}>{r.code}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          حال المخالف
-          <select
-            disabled={!strong}
-            value={c.grade}
-            onChange={(t) => set({ ...c, grade: t.target.value })}
-          >
-            <option value="">غير محرّر</option>
-            <option>مقبول</option>
-            <option>ضعيف</option>
-          </select>
-        </label>
-        <label>
-          قرار الباحث
-          <select value={decision} onChange={(t) => choose(t.target.value)}>
-            <option>توقف</option>
-            <option>جمع</option>
-            <option>ترجيح</option>
-            <option>مزيد من البحث</option>
-          </select>
-        </label>
-      </div>
-      <p className="il-hint" role="status">
-        {clue}
-      </p>
-      <label>
-        مستند الموازنة
-        <input
-          value={source}
-          onChange={(t) => cite(t.target.value)}
-          placeholder="الكتاب والموضع، أو دليل ضبط الراوي في شيخه"
-        />
-      </label>
-      <label>
-        تعليل القرار
-        <textarea
-          rows={3}
-          value={note}
-          onChange={(t) => write(t.target.value)}
-          placeholder="وازن الحفظ وطول الملازمة وزمن السماع، وبيّن وجه الإجابة عن المخالف وموضع الوهم إن ثبت."
-        />
-      </label>
-      <button className="il-main" disabled={blocked} onClick={() => save(true)}>
-        حفظ في دفتر الباحث
-      </button>
-      <button disabled={blocked} onClick={() => save()}>
-        تنزيل البحث بإحالاته
-      </button>
-      <small>
-        {blocked
-          ? "أكمل المستند والتعليل. للترجيح عيّن الوجه الأقوى وراجع الأصول، وللجمع راجع قيد التعذّر."
-          : "تُنزل نسخة نصية على جهازك دون تغيير حكم الباحث في الموقع."}{" "}
-        احفظ قبل تغيير المقارنة.
-      </small>
-    </details>
-  );
-}
 export default function Ilal({ study: base, context }: Pick) {
   const book = useBook(base);
+  const [witnesses, pickWitnesses] = useState<number[]>([]);
   const study = useMemo(() => {
     const notes: Evidence[] = book.entries.flatMap(
       ({ body, source, opinion: o }) =>
@@ -279,7 +46,12 @@ export default function Ilal({ study: base, context }: Pick) {
   }, [book]);
   useEffect(() => {
     const compare = (event: Event) => {
-      const codes = (event as CustomEvent<string[]>).detail;
+      const detail = (
+        event as CustomEvent<
+          string[] | { codes: string[]; witnesses: number[] }
+        >
+      ).detail;
+      const codes = Array.isArray(detail) ? detail : detail.codes;
       const chosen = codes.map((code) =>
         study.routes.find((r) => r.code === code && !r.excluded),
       );
@@ -291,6 +63,7 @@ export default function Ilal({ study: base, context }: Pick) {
       )
         return;
       filter(0);
+      pickWitnesses(Array.isArray(detail) ? [] : detail.witnesses);
       pick(-1);
       first(chosen[0].id);
       second(chosen[1].id);
@@ -321,8 +94,9 @@ export default function Ilal({ study: base, context }: Pick) {
   const label = (r: Route) =>
     f?.groups.find((g) => g.routes.includes(r))?.label ??
     (f ? "غير مفحوص في هذا الموضع" : r.status);
-  const title = f?.title ?? "مقارنة حرّة";
+
   function change(i: number) {
+    pickWitnesses([]);
     pick(i);
     first(0);
     second(0);
@@ -423,6 +197,11 @@ export default function Ilal({ study: base, context }: Pick) {
       />
       <div className="il-head" id="investigate-pair">
         <strong>وضع التحقيق</strong>
+        {a && b && (
+          <a className="link" href="#balance">
+            ميزان الترجيح ↓
+          </a>
+        )}
         <span>
           {rs.length} طريقًا · {findings.length} موضعًا للفحص
         </span>
@@ -531,15 +310,16 @@ export default function Ilal({ study: base, context }: Pick) {
               </div>
             ))}
           </details>
-          <Review
+          <Balance
             record={book.save}
             context={context}
-            key={[pivot, topic, a.id, b.id, study.evidence.length].join("/")}
+            witnesses={witnesses}
+            key={[pivot, topic, a.id, b.id, ...witnesses].join("/")}
             study={study}
             a={a}
             b={b}
-            title={title}
-            detail={[a, b].map((r) => r.code + " · " + label(r)).join(" / ")}
+            finding={f}
+            message={book.message}
           />
         </>
       ) : (

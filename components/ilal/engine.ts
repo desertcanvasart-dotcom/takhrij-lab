@@ -19,6 +19,7 @@ export type Route = {
   note: string;
   excluded?: boolean;
   sources: string[];
+  matns?: { id: number; text: string; source: string; omitted: string }[];
   text: boolean;
   naming: string;
 };
@@ -123,6 +124,18 @@ export function adapt(
       naming: str(r.sahabi_as_named),
       chain: valid ? chain : [],
       sources: unique(sources.map(citation).filter(Boolean)),
+      matns: sources.flatMap((s) =>
+        Array.isArray(s.transcriptions)
+          ? s.transcriptions
+              .filter((w: Row) => str(w.matn))
+              .map((w: Row) => ({
+                id: Number(w.id),
+                text: str(w.matn),
+                source: citation(s),
+                omitted: str(w.omitted),
+              }))
+          : [],
+      ),
       text: sources.some((s) => !!s.witness),
     };
   });
