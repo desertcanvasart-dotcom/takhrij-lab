@@ -7,6 +7,7 @@ export type Cell = { nid: number; name: string; phrase: string | null; rid: numb
 export type MRow = { slug: string; status: string | null; usable: string | null; source: string; cells: Cell[] };
 
 export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] }) {
+  const [picked, pick] = useState<string[]>([]);
   const [onlyDiff, setOnlyDiff] = useState(false);
   const [hideRep, setHideRep] = useState(true);
   const [phr, setPhr] = useState(false);
@@ -49,6 +50,11 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
       <div className="flex flex-wrap gap-2 items-center px-4 py-2 border-b border-[var(--line)] text-sm">
         {btn(onlyDiff, "مواضع الاختلاف فقط", () => setOnlyDiff(!onlyDiff))}
         {btn(hideRep, "خفّف المكرر", () => setHideRep(!hideRep))}
+        <button className="chip chip-accent disabled:opacity-50" disabled={picked.length !== 2}
+          onClick={() => window.dispatchEvent(new CustomEvent("ilal:compare", { detail: picked }))}>
+          حقّق طريقين {picked.length ? picked.join(" / ") : "من المصفوفة"}
+        </button>
+        {picked.length > 0 && <button className="chip" onClick={() => pick([])}>مسح الاختيار</button>}
         {btn(phr, "صيغ الأداء", () => setPhr(!phr))}
         <span className="ms-auto text-xs text-[var(--muted)]">{shown.length} طريقًا · <span className="inline-block w-3 h-3 align-middle rounded" style={{ background: "#fdecea" }} /> يخالف أكثر الطرق في عموده (حيث للعمود أكثرية)</span>
       </div>
@@ -66,7 +72,10 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
               const newGroup = !prev || prev.cells[1]?.nid !== r.cells[1]?.nid || prev.cells[2]?.nid !== r.cells[2]?.nid;
               return (
                 <tr key={r.slug} className={newGroup && ri > 0 ? "grp" : ""} style={r.usable === "لا يُستشهد به" ? { opacity: .5 } : undefined}>
-                  <td><a href={`#${r.slug}`} className="link text-sm">{r.slug}</a> <span className={`chip !text-[0.7rem] ${r.status === "موقوف" ? "chip-warn" : r.status === "مرفوع" ? "chip-accent" : ""}`}>{r.status}</span></td>
+                  <td><input type="checkbox" className="me-1" aria-label={`تحديد ${r.slug} للتحقيق`}
+                    disabled={r.usable === "لا يُستشهد به" || (picked.length === 2 && !picked.includes(r.slug))}
+                    checked={picked.includes(r.slug)} onChange={e => pick(e.target.checked ? [...picked,r.slug] : picked.filter(s => s !== r.slug))} />
+                    <a href={`#${r.slug}`} className="link text-sm">{r.slug}</a> <span className={`chip !text-[0.7rem] ${r.status === "موقوف" ? "chip-warn" : r.status === "مرفوع" ? "chip-accent" : ""}`}>{r.status}</span></td>
                   {cols.map((_, i) => {
                     const c = r.cells[i];
                     same = same && !!c && prev!.cells[i]?.nid === c.nid;

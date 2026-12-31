@@ -1,0 +1,167 @@
+.ilal28 {
+  scroll-margin-top: 7rem;
+  background: white;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin: 1.5rem 0;
+  padding: clamp(0.9rem, 2vw, 1.5rem);
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.ilal28 h2 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0;
+}
+.ilal28 h3 {
+  font-size: 1.05rem;
+  color: var(--accent);
+  font-weight: 700;
+}
+.ilal28 :is(small, .il-head > span, .ilal28 > p) {
+  color: var(--muted);
+  display: block;
+  font-size: 0.86rem;
+}
+.ilal28 .il-head,
+.ilal28 .il-row,
+.ilal28 .il-groups {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  justify-content: space-between;
+}
+.ilal28 .il-row > label {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.ilal28 .il-head select {
+  flex: 1;
+  min-width: 0;
+}
+.ilal28 :is(select, button, input, textarea) {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 0.45rem 0.7rem;
+  font: inherit;
+  font-size: 0.9rem;
+  max-width: 100%;
+}
+.ilal28 :is(select, textarea, input:not([type="checkbox"])) {
+  display: block;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.ilal28 input[type="checkbox"] {
+  margin-inline-end: 0.55rem;
+  accent-color: var(--accent);
+}
+.ilal28 :is(summary, button, select) {
+  cursor: pointer;
+}
+.ilal28 button {
+  border-radius: 999px;
+  background: #f6f4ee;
+  margin: 0.2rem;
+  color: var(--accent);
+}
+.ilal28 .il-main {
+  background: var(--accent);
+  color: white;
+  padding-inline: 1rem;
+}
+.ilal28 button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ilal28 .il-groups {
+  justify-content: flex-start;
+  max-height: 14rem;
+  overflow: auto;
+  align-items: flex-start;
+}
+.ilal28 .il-groups details {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0.4rem 0.8rem;
+  max-width: 100%;
+}
+.ilal28 summary,
+.ilal28 .il-hint {
+  color: var(--accent);
+}
+.ilal28 summary b {
+  background: var(--accent-bg, #eaf3f1);
+  display: inline-block;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+}
+.ilal28 .il-hint {
+  background: var(--accent-bg, #eaf3f1);
+  border-inline-start: 3px solid var(--accent);
+  padding: 0.7rem 0.9rem;
+  border-radius: 9px;
+}
+.ilal28 .il-pair,
+.ilal28 .il-line {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+.ilal28 article {
+  padding: 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 0.55rem;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ilal28 .il-diff {
+  color: var(--warn);
+  background: var(--warn-bg, #fbf1df);
+  border-radius: 5px;
+  padding: 0.1rem 0.25rem;
+}
+.ilal28 .il-line b {
+  grid-column: 1/-1;
+}
+.ilal28 .il-line,
+.ilal28 .il-review {
+  border-top: 1px solid var(--line);
+  padding-top: 0.65rem;
+  margin-top: 0.4rem;
+}
+.ilal28 .il-review > * {
+  margin-block: 0.45rem;
+  display: block;
+}
+.ilal28 .il-review > .il-row {
+  display: flex;
+}
+.ilal28 .il-review > summary {
+  display: list-item;
+  font-weight: 600;
+}
+.ilal28 .il-scroll {
+  max-height: 16rem;
+  overflow: auto;
+}
+.ilal28 .il-scroll label {
+  display: flex;
+  align-items: baseline;
+  border-bottom: 1px solid var(--line);
+  padding: 0.55rem;
+}
+@media (max-width: 700px) {
+  .ilal28 .il-pair,
+  .ilal28 .il-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
