@@ -182,7 +182,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       )}
 
       <nav className="pill-nav mt-5 flex flex-wrap gap-2">
-        {([["tree", "شجرة الطرق", Network], ["atlas", "خريطة الانتقال", MapPin], ["matn", "تحليل المتون", GitCompare], ["compare", "أوجه الروايات", GitCompare], ["wujuh", "الرواة عن المدار", Users], ["sub", "الاختلاف دون المدار", Layers], ["alerts", "الاختلاط والتدليس", ShieldAlert], ["critics", "أقوال الأئمة", Quote], ["qarain", "القرائن", Scale], ["ilal", "لوحة التحقيق والعلل", Scale], ["investigate-pair", "ميزان الترجيح", Scale], ["decisions", "سجل القرارات", ScrollText], ["variants", "مواضع الاختلاف", GitCompare],
+        {([["tree", "شجرة الطرق", Network], ["atlas", "خريطة الانتقال", MapPin], ["matn", "تحليل المتون", GitCompare], ["compare", "أوجه الروايات", GitCompare], ["wujuh", "الرواة عن المدار", Users], ["sub", "الاختلاف دون المدار", Layers], ["alerts", "الاختلاط والتدليس", ShieldAlert], ["critics", "أقوال الأئمة", Quote], ["qarain", "القرائن", Scale], ["ilal", "لوحة التحقيق والعلل", Scale], ["investigate-pair", "ميزان الترجيح", Scale], ["impact", "أثر الأدلة", ShieldAlert], ["decisions", "سجل القرارات", ScrollText], ["variants", "مواضع الاختلاف", GitCompare],
           ["matrix", "مصفوفة الأسانيد", Table2], ["routes", "الطرق ونصوصها", RouteIcon], ["ittisal", "الاتصال والتعيين", Link2], ["issues", "مشكلات الطبعات", AlertTriangle]] as const).map(([a, t, Icon]) => (
           <a key={a} href={`#${a}`}><Icon />{t}</a>
         ))}

@@ -1,4 +1,5 @@
 "use client";
+import { catalog, snapshot, changes } from "./dependencies";
 import { useSync, SyncControls } from "./sync";
 import { useMemo, useState } from "react";
 import { norm } from "@/lib/arabic";
@@ -12,6 +13,8 @@ import {
   geography,
   readBook,
   relevant,
+  type Watch,
+  revise,
   type Context,
   type Entry,
 } from "./research";
@@ -31,15 +34,98 @@ export function download(name: string, text: string) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
-export type Save = (entry: Entry) => void;
-export function useBook(study: Study) {
+export type Save = (entry: Entry, routes?: number[]) => void;
+export function useBook(study: Study, context: Context) {
   const key = "takhrij:madar:" + study.id;
   const sync = useSync(study.id);
   const [focusHistory, showHistory] = useState({ thread: "" });
   const { entries, notify, commit } = sync;
   const pack = (items: Entry[]) =>
     JSON.stringify({ key, entries: items }, null, 2);
-  function save(entry: Entry) {
+  const items = useMemo(
+    () => catalog(study, context, entries),
+    [study, context, entries],
+  );
+  const decisions = useMemo(
+    () => currentDecisions(entries).filter((e) => threadOf(e)),
+    [entries],
+  );
+  function capture(
+    routes: number[],
+    link = "",
+    stage: Watch["stage"] = "saved",
+    pin = "",
+  ) {
+    return snapshot(
+      items,
+      routes,
+      link,
+      decisions.filter((e) => threadOf(e) === link),
+      stage,
+      pin,
+    );
+  }
+  const reports = useMemo(
+    () =>
+      decisions.map((entry) => {
+        const watch = entry.revision?.watch;
+        const now = capture(
+          watch?.routes ?? [],
+          watch?.link,
+          "saved",
+          watch?.pin,
+        );
+        return {
+          entry,
+          watch,
+          deltas: watch ? changes(watch, now, threadOf(entry)) : [],
+        };
+      }),
+    [decisions, items],
+  );
+  function reassess(
+    entry: Entry,
+    reason: string,
+    stage: "checking" | "confirmed" | "baseline",
+  ) {
+    const w = entry.revision?.watch;
+    const next = revise(
+      entries,
+      entry,
+      threadOf(entry),
+      entry.revision?.outcome ??
+        (entry.review?.state === "deferred"
+          ? "مؤجلة"
+          : entry.review
+            ? "تمت المراجعة"
+            : "قرار سابق"),
+      reason,
+    );
+    next.revision!.watch =
+      w && stage === "checking"
+        ? { ...w, stage }
+        : capture(w?.routes ?? [], w?.link, stage, w?.pin);
+    commit([...entries, next]);
+  }
+  function save(entry: Entry, routes?: number[], link?: string, pin?: string) {
+    const r = entry.revision;
+    if (r) {
+      const past = entries.find(
+        (e) => e.revision?.id === (r.restored || r.parents[0]),
+      )?.revision?.watch;
+      const record = study.judgments?.find(
+        (j) => "record:" + j.id === r.thread && j.target === "طريق",
+      );
+      r.watch =
+        r.restored && past
+          ? past
+          : capture(
+              routes ?? past?.routes ?? (record ? [record.subject] : []),
+              link ?? past?.link,
+              r.parents.length ? "changed" : "saved",
+              pin ?? past?.pin,
+            );
+    }
     if (
       !entry.revision &&
       entries.some(
@@ -65,6 +151,11 @@ export function useBook(study: Study) {
   }
   return {
     ...sync,
+    reports,
+    reassess,
+    decisions,
+    study,
+    items,
     focusHistory,
     showHistory,
     save,

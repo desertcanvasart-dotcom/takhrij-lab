@@ -10,6 +10,8 @@ export type Person = {
   flags?: string[];
 };
 export type Route = {
+  originals?: unknown[];
+  recordedLinks?: Row[];
   id: number;
   cluster?: number;
   code: string;
@@ -28,6 +30,7 @@ export type Route = {
 export type Reading = { route: string; presence: string; value: string };
 export type Point = { title: string; place: string; readings: Reading[] };
 export type Evidence = {
+  key?: string;
   label: string;
   body: string;
   source: string;
@@ -50,7 +53,10 @@ export type Judgment = {
   reason: string;
 };
 export type Study = {
+  sharedCritics?: Row[];
   judgments?: Judgment[];
+  identifications?: Row[];
+  issues?: Row[];
   id: number;
   title: string;
   routes: Route[];
@@ -72,7 +78,10 @@ export type Query = {
   links: Row[];
   sources: Row[];
   variants: Row[];
+  sharedCritics?: Row[];
   judgments?: Row[];
+  identifications?: Row[];
+  issues?: Row[];
   critics: Row[];
   qarain: Row[];
 };
@@ -129,6 +138,16 @@ export function adapt(
         Number(links[i].position) === i + 1,
     );
     return {
+      recordedLinks: d.links.filter((l) => l.route_id === r.id),
+      originals: d.sources
+        .filter((s) => s.route_id === r.id)
+        .map((s) => [
+          s.location_id,
+          s.superseded,
+          s.edition,
+          s.image_ref,
+          s.transcriptions,
+        ]),
       id: Number(r.id),
       cluster: r.cluster_id == null ? undefined : Number(r.cluster_id),
       code: str(r.slug) || String(r.id),
@@ -171,6 +190,7 @@ export function adapt(
     })),
   }));
   const evidence: Evidence[] = d.critics.map((x) => ({
+    key: "critic:" + x.id,
     label: [x.critic, x.via, x.target_label].filter(Boolean).join(" · "),
     body: [x.text_verbatim, x.reason].filter(Boolean).join(" — "),
     source: citation(x),
@@ -188,6 +208,7 @@ export function adapt(
   }));
   for (const q of d.qarain)
     evidence.push({
+      key: "clue:" + q.id,
       cluster:
         q.cluster_id != null && Number(q.cluster_id) !== Number(d.cluster.id)
           ? Number(q.cluster_id)
@@ -197,6 +218,9 @@ export function adapt(
       source: str(q.source),
     });
   return {
+    sharedCritics: d.sharedCritics,
+    identifications: d.identifications,
+    issues: d.issues,
     id: Number(d.cluster.id),
     title: str(d.cluster.hadith_title),
     judgments: (d.judgments ?? []).map((j) => ({

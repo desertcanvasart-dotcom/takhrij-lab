@@ -330,6 +330,7 @@ export function investigation(
   findings: Finding[],
   entries: Entry[],
   context?: Context,
+  pendingReviews: Entry[] = [],
 ) {
   const routes = study.routes.filter((r) => !r.excluded);
   const checks = [...findings];
@@ -455,7 +456,11 @@ export function investigation(
     ]);
     const notes = current.filter((e) => e.review?.issue === id);
     const state: Review["state"] | "conflict" | "open" =
-      notes.length > 1 ? "conflict" : (notes[0]?.review?.state ?? "open");
+      notes.length > 1
+        ? "conflict"
+        : pendingReviews.includes(notes[0])
+          ? "open"
+          : (notes[0]?.review?.state ?? "open");
     return {
       id,
       finding,
@@ -710,7 +715,45 @@ export function decisionGaps(input: {
   return gaps;
 }
 
+// Each row holds a stable fact key, comparison marker and short source label.
+export type Fact = [string, string, string];
+export type Watch = {
+  pin?: string;
+  routes: number[];
+  link: string;
+  stage: "saved" | "checking" | "confirmed" | "changed" | "baseline";
+  facts: Fact[];
+};
+export function parseWatch(w: Watch): Watch {
+  if (
+    !w ||
+    (w.pin !== undefined && typeof w.pin !== "string") ||
+    !Array.isArray(w.routes) ||
+    w.routes.some((x) => !Number.isSafeInteger(x) || x < 1) ||
+    typeof w.link !== "string" ||
+    !["saved", "checking", "confirmed", "changed", "baseline"].includes(
+      w.stage,
+    ) ||
+    !Array.isArray(w.facts) ||
+    w.facts.some(
+      (f) =>
+        !Array.isArray(f) ||
+        f.length !== 3 ||
+        f.some((s) => typeof s !== "string"),
+    ) ||
+    new Set(w.facts.map((f) => f[0])).size !== w.facts.length
+  )
+    throw Error("Invalid evidence baseline");
+  return {
+    routes: w.routes,
+    link: w.link,
+    stage: w.stage,
+    ...(w.pin ? { pin: w.pin } : {}),
+    facts: w.facts,
+  };
+}
 export type Revision = {
+  watch?: Watch;
   id: string;
   thread: string;
   parents: string[];
@@ -811,5 +854,14 @@ function parseRevision(r: Revision, entry: Entry): Revision {
   )
     throw Error("Invalid decision revision");
   const { id, thread, parents, at, outcome, reason, restored } = r;
-  return { id, thread, parents, at, outcome, reason, restored };
+  return {
+    id,
+    thread,
+    parents,
+    at,
+    outcome,
+    reason,
+    restored,
+    ...(r.watch === undefined ? {} : { watch: parseWatch(r.watch) }),
+  };
 }
