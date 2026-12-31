@@ -1,0 +1,142 @@
+.ilal28 .at {
+  scroll-margin-top: 7rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+  border-block: 1px solid var(--line);
+  padding: 1.2rem 0;
+}
+.at-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: start;
+}
+.at-map {
+  border: 1px solid #b4c7bc;
+  background: #d9ebe9;
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.at-map svg {
+  width: 100%;
+  display: block;
+}
+.ilal28 .at-map button {
+  position: absolute;
+  bottom: 0.35rem;
+  left: 0.35rem;
+  font-size: 0.75rem;
+  padding: 0.15rem 0.6rem;
+}
+.at .at-cities {
+  margin-block: 0.4rem;
+}
+.at .at-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.at .at-metrics span {
+  background: var(--paper);
+  border-radius: 0.6rem;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.88rem;
+}
+.at .at-metrics b {
+  color: var(--accent);
+  margin-inline-start: 0.3rem;
+}
+.at .at-edge {
+  background: var(--accent-bg);
+  border-radius: 10px;
+  padding: 0.65rem;
+  font-size: 0.92rem;
+}
+.at .at-scale {
+  margin-left: 0.8rem;
+  width: 55%;
+  margin-right: auto;
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.at .at-chain {
+  display: grid;
+  gap: 0.35rem;
+  max-height: 25rem;
+  overflow: auto;
+  padding: 0.2rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ilal28 .at-chain button {
+  text-align: start;
+  display: grid;
+  grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+  gap: 0.75rem;
+  align-items: center;
+  border-radius: 10px;
+  margin: 0;
+  background: var(--paper);
+}
+.ilal28 .at button[aria-pressed="true"] {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.at .at-rail {
+  height: 0.35rem;
+  position: relative;
+  display: block;
+  background: var(--line);
+  border-radius: 1rem;
+}
+.at .at-rail > span {
+  position: absolute;
+  top: -0.14rem;
+  min-width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 1rem;
+  background: var(--accent);
+}
+.at .at-rail > span.at-estimate {
+  background: var(--warn-bg);
+  border: 2px solid var(--warn);
+}
+.at :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.at .at-layout article .il-row button {
+  padding: 0.25rem 0.6rem;
+}
+.at .at-layout article {
+  padding: 0.85rem;
+}
+.at details label {
+  display: block;
+  margin-top: 0.5rem;
+}
+@media (max-width: 850px) {
+  .at .at-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ilal28 .at .at-metrics span {
+    flex: 1 1 40%;
+    padding: 0.4rem;
+  }
+  .at .at-map svg {
+    min-width: 460px;
+  }
+  .at .at-map {
+    overflow: auto;
+  }
+  .at .at-map button {
+    position: sticky;
+    left: 0.3rem;
+    bottom: 0.2rem;
+  }
+}

@@ -18,6 +18,7 @@ export type Profile = {
 };
 export type Review = { issue: string; state: "deferred" | "reviewed" };
 export type Entry = {
+  site?: { person: number; place: string; kind: string; period: string };
   review?: Review;
   title: string;
   body: string;
@@ -39,6 +40,13 @@ export type Context = {
     text: string;
     source?: string;
     timing?: boolean;
+    meeting?: string;
+    contemporary?: string;
+    heard?: string;
+    partial?: string;
+    place?: string;
+    year?: string;
+    disputed?: string;
   }[];
 };
 const join = (...args: unknown[]) => args.filter(Boolean).join(" · ");
@@ -74,6 +82,10 @@ export function researchData(
         student: Number(x.student_id),
         teacher: Number(x.teacher_id),
         source: join(x.source),
+        meeting: join(x.meeting),
+        contemporary: join(x.contemporary),
+        heard: join(x.hearing),
+        partial: join(x.partial_hearing),
         text: join(x.hearing, x.relation, x.evidence, x.source),
       })),
       ...changes.map((x) => ({
@@ -81,6 +93,9 @@ export function researchData(
         teacher: Number(x.narrator_id),
         source: join(x.source),
         timing: true,
+        place: join(x.heard_place),
+        year: join(x.heard_year),
+        disputed: join(x.disputed),
         text: join(x.timing, x.heard_year, x.heard_place, x.source),
       })),
     ],
@@ -173,42 +188,61 @@ export function readBook(raw: string, key: string): Entry[] {
     )
   )
     throw Error("Invalid notebook");
-  return file.entries.map(({ title, body, source, opinion, review }: Entry) => {
-    if (review !== undefined) {
+  return file.entries.map(
+    ({ title, body, source, opinion, review, site }: Entry) => {
+      if (site !== undefined) {
+        if (
+          !site ||
+          opinion ||
+          review ||
+          !Number.isSafeInteger(site.person) ||
+          site.person <= 0 ||
+          typeof site.place !== "string" ||
+          !site.place.trim() ||
+          typeof site.period !== "string" ||
+          !["رحلة", "سكن", "وفاة", "مولد"].includes(site.kind) ||
+          !source.trim()
+        )
+          throw Error("Invalid location");
+        const { person, place, kind, period } = site;
+        return { title, body, source, site: { person, place, kind, period } };
+      }
+      if (review !== undefined) {
+        if (
+          opinion ||
+          !review ||
+          typeof review.issue !== "string" ||
+          !/^v3-[0-9a-f]{16}$/.test(review.issue) ||
+          !["deferred", "reviewed"].includes(review.state) ||
+          !body.trim() ||
+          !source.trim()
+        )
+          throw Error("Invalid review");
+        return {
+          title,
+          body,
+          source,
+          review: { issue: review.issue, state: review.state },
+        };
+      }
+      if (!opinion) return { title, body, source };
+      const { route, narrator, teacher, kind, critic } = opinion;
       if (
-        opinion ||
-        !review ||
-        typeof review.issue !== "string" ||
-        !/^v3-[0-9a-f]{16}$/.test(review.issue) ||
-        !["deferred", "reviewed"].includes(review.state) ||
-        !body.trim() ||
-        !source.trim()
+        !Number.isSafeInteger(route) ||
+        !Number.isSafeInteger(narrator) ||
+        (teacher != null && !Number.isSafeInteger(teacher)) ||
+        typeof kind !== "string" ||
+        typeof critic !== "string"
       )
-        throw Error("Invalid review");
+        throw Error("Invalid opinion");
       return {
         title,
         body,
         source,
-        review: { issue: review.issue, state: review.state },
+        opinion: { route, narrator, teacher, kind, critic },
       };
-    }
-    if (!opinion) return { title, body, source };
-    const { route, narrator, teacher, kind, critic } = opinion;
-    if (
-      !Number.isSafeInteger(route) ||
-      !Number.isSafeInteger(narrator) ||
-      (teacher != null && !Number.isSafeInteger(teacher)) ||
-      typeof kind !== "string" ||
-      typeof critic !== "string"
-    )
-      throw Error("Invalid opinion");
-    return {
-      title,
-      body,
-      source,
-      opinion: { route, narrator, teacher, kind, critic },
-    };
-  });
+    },
+  );
 }
 
 // Treat replacements as removal + addition. Preserve both variants on concurrent edits.

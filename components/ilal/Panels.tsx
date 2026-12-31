@@ -166,14 +166,16 @@ export function Notebook({ book, study, pair }: Props) {
           <div className="whitespace-pre-wrap">{entry.body}</div>
           <small>{entry.source}</small>
           <div>
-            <button
-              onClick={() => {
-                write(entry.body);
-                setEdit(entry);
-              }}
-            >
-              تحرير
-            </button>
+            {!entry.site && (
+              <button
+                onClick={() => {
+                  write(entry.body);
+                  setEdit(entry);
+                }}
+              >
+                تحرير
+              </button>
+            )}
             <button
               disabled={!!edit}
               onClick={() => {
