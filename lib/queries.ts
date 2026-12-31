@@ -231,3 +231,36 @@ export async function supportPaths(after:number,only:number|null) {
  from routes r join hadiths h on h.id=r.hadith_id left join clusters c on c.id=r.cluster_id
  where r.id>${after} and (${only}::int is null or r.id=${only}) order by r.id limit 200`;
 }
+
+// One row per recorded statement. Avoid multiplying a narrator's statement
+// by the number of chains that happen to contain the narrator.
+export async function criticRecords() {
+ return sql`select c.id,c.critic,c.critic_id,author.display_name as canonical,
+ c.text_verbatim as body,c.via,c.target_type as kind,c.target_id as subject,
+ c.scope_teacher_id as teacher,teacher.display_name as teacher_name,
+ c.based_on_narrator_id as basis,basis.display_name as basis_name,
+ c.explained,c.reason,c.is_researcher as researcher,c.verdict_kind as verdict,
+ case c.target_type when 'راو' then n.display_name when 'مخرج' then m.label
+ when 'طريق' then r.slug when 'لفظة' then v.description when 'حديث' then h.title
+ when 'صلة' then concat_ws(' عن ',student.display_name,mentor.display_name) end as label,
+ coalesce(m.id,r.cluster_id,v.cluster_id) as cluster,
+ coalesce(m.hadith_id,r.hadith_id,v.hadith_id,h.id) as hadith,hd.title as hadith_title,
+ f.student_id as student,f.teacher_id as mentor,
+ c.location_id as location,w.title as work,w.author,lo.cited_as,lo.volume,lo.page,lo.hadith_no,e.label as edition
+ from critic_statements c
+ left join narrators author on author.id=c.critic_id
+ left join narrators teacher on teacher.id=c.scope_teacher_id
+ left join narrators basis on basis.id=c.based_on_narrator_id
+ left join narrators n on c.target_type='راو' and n.id=c.target_id
+ left join clusters m on c.target_type='مخرج' and m.id=c.target_id
+ left join routes r on c.target_type='طريق' and r.id=c.target_id
+ left join variant_points v on c.target_type='لفظة' and v.id=c.target_id
+ left join hadiths h on c.target_type='حديث' and h.id=c.target_id
+ left join hadiths hd on hd.id=coalesce(m.hadith_id,r.hadith_id,v.hadith_id,h.id)
+ left join pair_facts f on c.target_type='صلة' and f.id=c.target_id
+ left join narrators student on student.id=f.student_id
+ left join narrators mentor on mentor.id=f.teacher_id
+ left join locations lo on lo.id=c.location_id
+ left join works w on w.id=lo.work_id left join editions e on e.id=lo.edition_id
+ order by c.id`;
+}

@@ -1,0 +1,249 @@
+import type { Study } from "../components/ilal/engine";
+export type Statement = {
+  id: number;
+  critic: string;
+  critic_id: number | null;
+  canonical: string | null;
+  body: string;
+  via: string | null;
+  kind: string;
+  subject: number | null;
+  teacher: number | null;
+  teacher_name: string | null;
+  basis: number | null;
+  basis_name: string | null;
+  explained: boolean | null;
+  reason: string | null;
+  researcher: boolean | null;
+  verdict: string | null;
+  label: string | null;
+  cluster: number | null;
+  hadith: number | null;
+  hadith_title: string | null;
+  student: number | null;
+  mentor: number | null;
+  location: number | null;
+  work: string | null;
+  author: string | null;
+  cited_as: string | null;
+  volume: string | null;
+  page: string | null;
+  hadith_no: string | null;
+  edition: string | null;
+};
+export const plain = (s: string) =>
+  s
+    .normalize("NFC")
+    .replace(
+      /[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed\u200b-\u200f]/g,
+      "",
+    )
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+export function identity(s: Statement) {
+  if (s.researcher) return "research";
+  if (s.critic_id != null) return "id:" + s.critic_id;
+  const name = s.critic.trim();
+  if (
+    !name ||
+    /^(?:غير محدد|غير معروف|مجهول|لم يسم|قال المؤلف|المؤلف|بعض|قيل)(?: |$)/.test(
+      plain(name),
+    )
+  )
+    return "unknown";
+  return "name:" + name;
+}
+export function attributed(s: Statement) {
+  return !["research", "unknown"].includes(identity(s));
+}
+export function byline(s: Statement) {
+  if (s.critic_id != null && !s.researcher)
+    return (s.canonical || s.critic) + " · " + s.critic_id;
+  return s.critic || "غير مسمّى";
+}
+export function subject(s: Statement) {
+  return [s.kind, s.label, s.subject == null ? "غير معيّن" : "#" + s.subject]
+    .filter(Boolean)
+    .join(" · ");
+}
+export function scope(s: Statement) {
+  return [
+    s.teacher != null ? "عن " + (s.teacher_name || s.teacher) : "",
+    s.basis != null ? "بسبب " + (s.basis_name || s.basis) : "",
+    s.verdict,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+export function cite(s: Statement) {
+  return [
+    "قول رقم " + s.id,
+    s.author,
+    s.work,
+    s.cited_as,
+    s.edition,
+    s.volume ? "ج " + s.volume : "",
+    s.page ? "ص " + s.page : "",
+    s.hadith_no ? "رقم " + s.hadith_no : "",
+    s.location ? "موضع " + s.location : "",
+    s.via ? "بواسطة " + s.via : "",
+    !s.location && !s.via ? "الإحالة غير مسجّلة" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+export function related(s: Statement, study: Study) {
+  const data = study.routes;
+  if (s.kind === "راو" || s.kind === "صلة") {
+    const id = s.kind === "راو" ? s.subject : s.student;
+    const other = s.kind === "راو" ? s.teacher : s.mentor;
+    return (
+      id != null &&
+      data.some((r) =>
+        r.chain.some(
+          (p, i) =>
+            p.id === id && (other == null || r.chain[i + 1]?.id === other),
+        ),
+      )
+    );
+  }
+  if (s.kind === "طريق") return data.some((r) => r.id === s.subject);
+  if (s.cluster != null)
+    return s.cluster === study.id || data.some((r) => r.cluster === s.cluster);
+  if (s.hadith != null) return study.hadith === s.hadith;
+  return study.evidence.some((e) => e.key === "critic:" + s.id);
+}
+export function directory(rows: Statement[]) {
+  const groups = new Map<
+    string,
+    { key: string; name: string; count: number }
+  >();
+  for (const row of rows) {
+    const key = identity(row);
+    const name =
+      key === "research"
+        ? "ملاحظات الباحث"
+        : key === "unknown"
+          ? "نسبة غير محرّرة"
+          : byline(row);
+    const group = groups.get(key) ?? { key, name, count: 0 };
+    group.count++;
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort(
+    (a, b) =>
+      Number(["research", "unknown"].includes(a.key)) -
+        Number(["research", "unknown"].includes(b.key)) || b.count - a.count,
+  );
+}
+// Count literal occurrences per statement, never infer a polarity from an isolated word.
+export const vocabulary = [
+  "ثقة",
+  "ثقة ثقة",
+  "ثبت",
+  "صدوق",
+  "ليس به بأس",
+  "لا بأس به",
+  "ليس بالقوي",
+  "ضعيف",
+  "مجهول",
+  "متروك",
+  "منكر",
+  "صحيح",
+  "حسن",
+  "غريب",
+  "مرسل",
+  "موقوف",
+  "مرفوع",
+  "وهم",
+  "أخطأ",
+  "تفرد",
+  "لم يسمع",
+  "لا يصح",
+  "ليس بصحيح",
+  "أصح",
+  "محفوظ",
+];
+export function contains(text: string, phrase: string) {
+  const word = plain(phrase);
+  return !!word && (" " + plain(text) + " ").includes(" " + word + " ");
+}
+export function comparisonKey(s: Statement) {
+  if (!attributed(s) || s.subject == null || !plain(s.body)) return null;
+  return JSON.stringify([s.kind, s.subject, s.teacher, s.basis, s.verdict]);
+}
+export function profile(rows: Statement[]) {
+  const eligible = rows.filter(attributed);
+  const buckets = new Map<string, Statement[]>();
+  for (const row of eligible) {
+    const key = comparisonKey(row);
+    if (key) {
+      const group = buckets.get(key) ?? [];
+      group.push(row);
+      buckets.set(key, group);
+    }
+  }
+  const comparisons = [...buckets.values()]
+    .filter((g) => g.length > 1)
+    .map((group) => ({
+      group,
+      same: new Set(group.map((x) => plain(x.body))).size === 1,
+    }));
+  const terms = vocabulary
+    .map((word) => ({
+      word,
+      count: eligible.filter((s) => contains(s.body, word)).length,
+    }))
+    .filter((x) => x.count)
+    .sort((a, b) => b.count - a.count);
+  return {
+    count: eligible.length,
+    subjects: new Set(
+      eligible
+        .filter((s) => s.subject != null)
+        .map((s) => JSON.stringify([s.kind, s.subject])),
+    ).size,
+    citations: eligible.filter((s) => s.location != null).length,
+    via: eligible.filter((s) => s.via).length,
+    reasons: eligible.filter((s) => s.reason?.trim()).length,
+    scoped: eligible.filter((s) => s.teacher != null).length,
+    kinds: [...new Set(eligible.map((s) => s.kind))].map((kind) => ({
+      kind,
+      count: eligible.filter((s) => s.kind === kind).length,
+    })),
+    terms,
+    comparisons,
+  };
+}
+
+// Linguistic markers are invitations to read the quotation, not parsed
+// restrictions on a narrator or automatic classifications of a critic.
+export const markers = [
+  "إلا",
+  "لكن",
+  "غير أن",
+  "في حديثه",
+  "في روايته",
+  "إذا روى",
+  "إذا حدث",
+  "ربما",
+  "أحيانًا",
+  "وإن كان",
+];
+export function usage(rows: Statement[], word: string) {
+  const subset = rows.filter((x) => attributed(x) && contains(x.body, word));
+  const qualified = subset.filter((x) =>
+    markers.some((m) => contains(x.body, m)),
+  );
+  const distinct = new Set(
+    subset.map((s) =>
+      JSON.stringify([comparisonKey(s) ?? s.id, plain(s.body)]),
+    ),
+  ).size;
+  return {
+    count: subset.length,
+    qualified,
+    distinct,
+    narrators: subset.filter((x) => x.kind === "راو").length,
+  };
+}

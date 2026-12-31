@@ -438,3 +438,20 @@
 .ilal28 #support mark { background: var(--accent-bg); color: var(--accent); font-weight: bold; }
 .ilal28 #support summary { color: var(--accent); }
 .ilal28 #support article { display: grid; grid-template-columns:minmax(0,1fr); gap:.7rem; }
+
+.ilal28 #methods { scroll-margin-top: 7rem; }
+.ilal28 .cm { display:grid; grid-template-columns:minmax(0,1fr); gap:.8rem; }
+.ilal28 .cm-metrics {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));
+  gap:.45rem; margin-block:.7rem;
+}
+.ilal28 .cm-metrics > div { background:var(--accent-bg); padding:.55rem; border-radius:9px; }
+.ilal28 .cm-metrics strong { color:var(--accent); font-size:1.18rem; }
+.ilal28 .cm-bar { display:grid; grid-template-columns:4rem 1fr 2rem; align-items:center; gap:.5rem; }
+.ilal28 .cm-bar progress { width:100%; height:.65rem; accent-color:var(--accent); }
+.ilal28 .cm article { min-width:0; }
+.ilal28 .cm .nass { margin-block:.75rem; }
+.ilal28 .cm .il-groups { margin-top:.65rem; gap:.25rem; }
+.ilal28 .cm-usage { background:var(--paper); padding:.8rem; border-radius:10px; }
+.ilal28 .cm-usage summary { color:var(--accent); margin-top:.45rem; }
+.ilal28 .cm-usage .il-scroll > div { border-top:1px solid var(--line); padding-block:.6rem; }

@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ListTree, Search, Library, SlidersHorizontal, UsersRound } from "lucide-react";
+import { ListTree, BookOpen, Search, Library, SlidersHorizontal, UsersRound } from "lucide-react";
 
 const NAV = [
   { href: "/", label: "الأحاديث", icon: ListTree, match: ["/", "/hadith", "/madar", "/narrator"] },
   { href: "/search", label: "البحث عن الطرق", icon: Search, match: ["/search"] },
   { href: "/library", label: "المكتبة", icon: Library, match: ["/library", "/corpus"] },
   { href: "/rawi", label: "الرواة", icon: UsersRound, match: ["/rawi"] },
+  { href: "/critics", label: "مناهج النقاد", icon: BookOpen, match: ["/critics"] },
   { href: "/settings", label: "المسائل الخلافية", icon: SlidersHorizontal, match: ["/settings"] },
 ];
 
