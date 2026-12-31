@@ -139,6 +139,7 @@ export function tracePeople(
     .sort((a, b) => b[1].matched.size - a[1].matched.size);
 }
 export type Witness = {
+  witnessId?: number;
   key: string;
   route: number;
   slug: string;
@@ -210,6 +211,7 @@ export function readings(
         result.push({
           ...base,
           key: r.id + "-" + w.id,
+          witnessId: w.id,
           summary: false,
           label,
           raw: w.raw ?? "",

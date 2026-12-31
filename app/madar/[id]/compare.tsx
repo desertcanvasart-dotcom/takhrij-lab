@@ -468,7 +468,10 @@ export default function Compare({
                   onClick={() =>
                     window.dispatchEvent(
                       new CustomEvent("ilal:compare", {
-                        detail: [base.slug, w.slug],
+                        detail: {
+                          codes: [base.slug, w.slug],
+                          witnesses: [base.witnessId, w.witnessId],
+                        },
                       }),
                     )
                   }
