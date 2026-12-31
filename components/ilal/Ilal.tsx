@@ -11,6 +11,7 @@ import {
   type Evidence,
 } from "./engine";
 import Support from "./Support";
+import StudyMethods from "./Methods";
 import Impact from "./Impact";
 import History from "./History";
 import { Notebook, Connections, Critics, useBook } from "./Panels";
@@ -345,6 +346,7 @@ export default function Ilal({ study: base, context }: Pick) {
           </article>
         ))}
       </details>
+      <StudyMethods book={book}/>
       <History study={study} book={book} />
       <Notebook {...props} />
       <small role="status">{book.message}</small>
