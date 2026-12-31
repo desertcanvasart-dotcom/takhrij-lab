@@ -21,6 +21,7 @@ import {
   type Save,
 } from "./Panels";
 import { relevant, evidenceLabel, type Context } from "./research";
+import Dashboard from "./Dashboard";
 import "./ilal.css";
 
 type Pick = { study: Study; context: Context };
@@ -394,7 +395,19 @@ export default function Ilal({ study: base, context }: Pick) {
   const pairKey = pair.map((r) => r.id).join("/") + "-" + study.evidence.length;
   return (
     <section className="ilal28" dir="rtl">
-      <div className="il-head">
+      <Dashboard
+        context={context}
+        study={study}
+        book={book}
+        compare={(i) => {
+          filter(0);
+          change(i);
+          document
+            .getElementById("investigate-pair")
+            ?.scrollIntoView({ block: "start" });
+        }}
+      />
+      <div className="il-head" id="investigate-pair">
         <strong>وضع التحقيق</strong>
         <span>
           {rs.length} طريقًا · {findings.length} موضعًا للفحص
