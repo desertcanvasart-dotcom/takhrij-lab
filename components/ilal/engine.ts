@@ -53,6 +53,7 @@ export type Judgment = {
   reason: string;
 };
 export type Study = {
+  hadith?: number;
   sharedCritics?: Row[];
   judgments?: Judgment[];
   identifications?: Row[];
@@ -221,6 +222,7 @@ export function adapt(
     sharedCritics: d.sharedCritics,
     identifications: d.identifications,
     issues: d.issues,
+    hadith: Number(d.cluster.hadith_id),
     id: Number(d.cluster.id),
     title: str(d.cluster.hadith_title),
     judgments: (d.judgments ?? []).map((j) => ({
