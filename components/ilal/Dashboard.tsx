@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { scan, type Study, type Route } from "./engine";
 import {
   investigation,
+  revise,
   evidenceLabel,
   type Entry,
   type Context,
@@ -90,8 +91,14 @@ export default function Dashboard({ study, book, compare, context }: Props) {
       review: { issue: issue.id, state },
     };
     book.commit([
-      ...book.entries.filter((n) => !issue.notes.includes(n)),
-      entry,
+      ...book.entries,
+      revise(
+        book.entries,
+        entry,
+        "review:" + issue.id,
+        states[state],
+        draft.reason,
+      ),
     ]);
     patch({ reason: "", references: [] });
   }
@@ -338,7 +345,8 @@ export default function Dashboard({ study, book, compare, context }: Props) {
               </label>
               <small>
                 لإتمام المراجعة اختر مستندًا واكتب التعليل. يُحفظ القرار في دفتر
-                الباحث ويحل محل المراجعة السابقة. المسودة مؤقتة.
+                الباحث مع الاحتفاظ بالمراجعات السابقة. بيّن سبب التغيير عند
+                المراجعة. المسودة مؤقتة.
               </small>
               <div className="il-row">
                 <button

@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { norm } from "@/lib/arabic";
 import {
   chronology,
+  threadOf,
+  currentDecisions,
   contrast,
   edges,
   evidenceLabel,
@@ -33,11 +35,13 @@ export type Save = (entry: Entry) => void;
 export function useBook(study: Study) {
   const key = "takhrij:madar:" + study.id;
   const sync = useSync(study.id);
+  const [focusHistory, showHistory] = useState({ thread: "" });
   const { entries, notify, commit } = sync;
   const pack = (items: Entry[]) =>
     JSON.stringify({ key, entries: items }, null, 2);
   function save(entry: Entry) {
     if (
+      !entry.revision &&
       entries.some(
         (x) =>
           x.title === entry.title &&
@@ -54,13 +58,15 @@ export function useBook(study: Study) {
       const merged = new Map(entries.map((e) => [JSON.stringify(e), e]));
       for (const e of readBook(await file.text(), key))
         merged.set(JSON.stringify(e), e);
-      commit([...merged.values()]);
+      commit(readBook(pack([...merged.values()]), key));
     } catch {
       notify("تحقق من ملف الدفتر ورقم المدار. لم تُستبدل الملاحظات.");
     }
   }
   return {
     ...sync,
+    focusHistory,
+    showHistory,
     save,
     commit,
     restore,
@@ -80,13 +86,23 @@ export function Notebook({ book, study, pair }: Props) {
   const references = pair
     .map((r) => r.code + " · " + r.sources.join("، "))
     .join("\n");
-  const refs = [...new Set(book.entries.map((e) => e.source))];
+  const active = currentDecisions(book.entries);
+  const refs = [...new Set(active.map((e) => e.source))];
   function report() {
     return [
       study.title,
       window.location.href.split("#")[0],
-      ...book.entries.map(
-        (e) => e.title + " [" + (refs.indexOf(e.source) + 1) + "]\n" + e.body,
+      ...active.map(
+        (e) =>
+          e.title +
+          " [" +
+          (refs.indexOf(e.source) + 1) +
+          "]\n" +
+          e.body +
+          (e.revision
+            ? "\n" +
+              [e.revision.outcome, e.revision.at, e.revision.reason].join(" · ")
+            : ""),
       ),
       "المراجع",
       ...refs.map((s, i) => "[" + (i + 1) + "] " + s),
@@ -94,7 +110,7 @@ export function Notebook({ book, study, pair }: Props) {
   }
   return (
     <details id="ilal-notes" className="il-review">
-      <summary>دفتر الباحث · {book.entries.length}</summary>
+      <summary>دفتر الباحث · {active.length}</summary>
       <SyncControls book={book} />
       {book.message && <small role="status">{book.message}</small>}
       <label>
@@ -158,35 +174,54 @@ export function Notebook({ book, study, pair }: Props) {
           />
         </label>
       </div>
-      {book.entries.map((entry, i) => (
+      {active.map((entry, i) => (
         <article key={i}>
           <b>
             {entry.title} [{refs.indexOf(entry.source) + 1}]
           </b>
           <div className="whitespace-pre-wrap">{entry.body}</div>
+          {entry.revision && (
+            <small>
+              {entry.revision.outcome} · {entry.revision.reason}
+            </small>
+          )}
           <small>{entry.source}</small>
           <div>
-            {!entry.site && (
-              <button
-                onClick={() => {
-                  write(entry.body);
-                  setEdit(entry);
-                }}
+            {threadOf(entry) ? (
+              <a
+                className="link"
+                href="#decisions"
+                onClick={() => book.showHistory({ thread: threadOf(entry) })}
               >
-                تحرير
-              </button>
+                سجل المراجعات
+              </a>
+            ) : (
+              <>
+                {!entry.site && (
+                  <button
+                    onClick={() => {
+                      write(entry.body);
+                      setEdit(entry);
+                    }}
+                  >
+                    تحرير
+                  </button>
+                )}
+                <button
+                  disabled={!!edit}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "حذف هذه الملاحظة من الدفتر وجميع الأجهزة المرتبطة؟",
+                      )
+                    )
+                      book.commit(book.entries.filter((e) => e !== entry));
+                  }}
+                >
+                  حذف
+                </button>
+              </>
             )}
-            <button
-              disabled={!!edit}
-              onClick={() => {
-                if (
-                  confirm("حذف هذه الملاحظة من الدفتر وجميع الأجهزة المرتبطة؟")
-                )
-                  book.commit(book.entries.filter((_, n) => n !== i));
-              }}
-            >
-              حذف
-            </button>
           </div>
         </article>
       ))}

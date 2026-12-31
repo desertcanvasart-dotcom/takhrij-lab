@@ -10,6 +10,9 @@ import {
 } from "./engine";
 import {
   balance,
+  balanceThread,
+  revise,
+  type Entry,
   decisionGaps,
   type Context,
   type Direction,
@@ -26,6 +29,7 @@ type Props = {
   b: Route;
   finding?: Finding;
   witnesses: number[];
+  entries: Entry[];
   record: Save;
   message: string;
 };
@@ -49,6 +53,7 @@ export default function Balance({
   b,
   finding,
   witnesses,
+  entries,
   record,
   message,
 }: Props) {
@@ -228,8 +233,8 @@ export default function Balance({
     ]
       .filter(Boolean)
       .join("\n\n");
-    if (toBook)
-      record({
+    if (toBook) {
+      const entry = {
         title: "ميزان الترجيح · " + title + " · " + a.code + " / " + b.code,
         body: report,
         source: [
@@ -242,8 +247,17 @@ export default function Balance({
             ].filter(Boolean),
           ),
         ].join("\n"),
-      });
-    else
+      };
+      record(
+        revise(
+          entries,
+          entry,
+          balanceThread(entry.title),
+          decision + (winner ? " · " + winner.code : ""),
+          note,
+        ),
+      );
+    } else
       download(
         "balance-" + study.id + "-" + a.id + "-" + b.id + ".txt",
         report,
@@ -563,7 +577,7 @@ export default function Balance({
         />
       </label>
       <label>
-        تعليل القرار
+        تعليل القرار وسبب تغييره إن وُجد
         <textarea
           rows={3}
           value={note}

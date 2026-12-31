@@ -10,6 +10,7 @@ import {
   type Route,
   type Evidence,
 } from "./engine";
+import History from "./History";
 import { Notebook, Connections, Critics, useBook } from "./Panels";
 import Balance from "./Balance";
 import { type Context } from "./research";
@@ -313,6 +314,7 @@ export default function Ilal({ study: base, context }: Pick) {
             ))}
           </details>
           <Balance
+            entries={book.entries}
             record={book.save}
             context={context}
             witnesses={witnesses}
@@ -339,6 +341,7 @@ export default function Ilal({ study: base, context }: Pick) {
           </article>
         ))}
       </details>
+      <History study={study} book={book} />
       <Notebook {...props} />
       <small role="status">{book.message}</small>
     </section>

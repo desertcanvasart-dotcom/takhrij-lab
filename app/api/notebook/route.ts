@@ -90,6 +90,22 @@ export async function POST(request: Request) {
       return reply({}, 401);
     // Revision zero represents an absent row. Stale writes receive the latest snapshot.
     if (revision !== undefined) {
+      if (revision > 0) {
+        const [prior] =
+          await sql`SELECT revision,entries FROM takhrij.research_books WHERE owner_digest=${digest} AND cluster_id=${id}`;
+        if (prior?.revision !== revision)
+          return reply(prior ?? { revision: 0, entries: [] }, 409);
+        const key = "takhrij:madar:" + id;
+        const previous = readBook(
+          JSON.stringify({ key, entries: prior.entries }),
+          key,
+        );
+        const incoming = new Set(entries.map((e) => JSON.stringify(e)));
+        if (
+          previous.some((e) => e.revision && !incoming.has(JSON.stringify(e)))
+        )
+          return reply({ error: "immutable_history" }, 422);
+      }
       const json = JSON.stringify(entries);
       const saved =
         revision === 0
