@@ -292,7 +292,7 @@ export default function Studio({
                 ))}
               </select>
             </nav>
-            <ResearchBar scope={scope} tool={tool} onReference={setReference} />
+            <div className="ws-advanced"><ResearchBar scope={scope} tool={tool} onReference={setReference} /></div>
             <div id="ws-view" tabIndex={-1}>
               <div className="ws-context">
                 <a href={"/hadith/" + hadith}>الحديث</a> /{" "}
@@ -302,7 +302,7 @@ export default function Studio({
                 <h1>{tool === "overview" ? title : label}</h1>
                 {tool !== "ilal-notes" && <a href="#ilal-notes">دفتر الباحث</a>}
               </div>
-              <div className="ws-extras">
+              <div className="ws-extras ws-advanced">
                 {space.links.map(([url, name]) => (
                   <a key={url} href={destination(url, hadith, reference?.id)}>
                     {name}
@@ -319,7 +319,8 @@ export default function Studio({
               {notice && <p role="status">{notice}</p>}
               {children}
               <Pane tools="overview">
-                <h2 className="ws-title">أدوات الدراسة</h2>
+                <div className="ws-advanced">
+                <h2 className="ws-title">كل أدوات الدراسة</h2>
                 <div className="ws-launch">
                   {spaces.map((s, i) => {
                     const Icon = icons[i];
@@ -339,6 +340,7 @@ export default function Studio({
                       </a>
                     );
                   })}
+                </div>
                 </div>
               </Pane>
             </div>

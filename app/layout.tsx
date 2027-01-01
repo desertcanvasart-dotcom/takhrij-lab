@@ -8,12 +8,15 @@ import type { Metadata } from "next";
 import { BookOpenText } from "lucide-react";
 import Nav from "./nav";
 import RawiPanel from "./rawi-panel";
+import { ModeToggle, modeScript } from "./mode";
+import "./overview.css";
 
 export const metadata: Metadata = { title: "مختبر التخريج" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" data-mode="simple" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: modeScript }} /></head>
       <body>
         <a href="#content" className="ws-skip">انتقل إلى المحتوى</a>
         <header className="border-b border-[var(--line)] bg-white">
@@ -22,10 +25,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span className="icon-box" style={{ width: 42, height: 42, borderRadius: 12 }}><BookOpenText style={{ width: 22, height: 22 }} /></span>
               <span>
                 <span className="block text-2xl font-bold text-[var(--accent)] leading-tight">مختبر التخريج</span>
-                <span className="block text-xs text-[var(--muted)]">جمع الطرق ودراسة الأسانيد — الأداة تعرض والحكم للباحث</span>
+                <span className="site-sub block text-xs text-[var(--muted)]">جمع الطرق ودراسة الأسانيد — الأداة تعرض والحكم للباحث</span>
               </span>
             </Link>
-            <UniversalSearch/><div className="ws-utils ms-auto"><Link href="/search">بحث</Link><Link href="/library">المكتبة</Link><Link href="/patterns">الأنماط</Link></div><span className="chip chip-warn">نسخة تجريبية</span>
+            <UniversalSearch/><div className="ws-utils ms-auto"><Link href="/search">بحث</Link><Link href="/library">المكتبة</Link><Link href="/patterns">الأنماط</Link></div><ModeToggle /><span className="beta-tag">تجريبية</span>
           </div>
         </header>
         <Suspense fallback={null}><Nav /></Suspense>

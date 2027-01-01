@@ -148,42 +148,143 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
   const marfu = routes.filter((r) => r.status === "مرفوع").length, mawquf = routes.filter((r) => r.status === "موقوف").length;
   const withText = fRoutes.filter(r=>r.hasText).length;
 
+  // رواية تُعرض في رأس الصفحة: أول طريق له نص، بترتيب المصادر (الصحيحان ثم الأقدم وفاة)
+  const lead = (() => {
+    // أول طريق له نص بترتيب المصادر، ويُقدَّم ما يسمّي الصحابي في لفظ مصدره على «رجل من الصحابة»
+    const cands = routes.flatMap((r) => {
+      const s = (srcByRoute.get(r.id) || []).find((x) => !x.superseded && (x.witness as { matn?: string } | null)?.matn);
+      if (!s) return [];
+      const chain = links.filter((l) => l.route_id === r.id && l.location_id === s.location_id).sort((a, b) => a.position - b.position);
+      const top = chain.filter((l) => !l.display_name.includes("النبي")).slice(-1)[0];
+      const named = !!top && !/رجل|بعض/.test((top.mention_text || "") + " " + top.display_name);
+      return [{ slug: r.slug as string, matn: (s.witness as { matn: string }).matn, chain, named,
+        label: [s.work, s.hadith_no].filter(Boolean).join(" ") || String(s.author ?? "") }];
+    });
+    // أشيعها طريقًا: مجموع تكرار رواته في طرق المدار، فلا يتصدّر طريقٌ شاذ المخرج
+    const common = (slug: string) => {
+      const r = routes.find((x) => x.slug === slug)!;
+      return (byRoute.get(r.id) || []).reduce((t, l) => t + (narCount.get(l.narrator_id)?.n ?? 0), 0);
+    };
+    const ranked = [...cands].sort((a, b) => Number(b.named) - Number(a.named) || common(b.slug) - common(a.slug));
+    return ranked[0] ?? null;
+  })();
+
+  // ما يحتاج انتباهك: يُحسب من الأسانيد وعبارات التقريب، ولا يحكم
+  type Att = { kind: string; tone: "rose" | "warn" | "info"; text: string; href: string };
+  const attention: Att[] = [];
+  {
+    const per = new Map<number, { name: string; routes: Set<number>; by: Map<number, { name: string; st: Set<string> }> }>();
+    for (const r of routes) {
+      const chain = [...(byRoute.get(r.id) || [])].sort((a, b) => a.position - b.position);
+      const mi = chain.findIndex((l) => l.narrator_id === madar?.id);
+      for (let i = 1; i < mi; i++) {
+        const x = chain[i], st = chain[i - 1];
+        const e = per.get(x.narrator_id) ?? { name: x.display_name, routes: new Set<number>(), by: new Map() };
+        e.routes.add(r.id);
+        const b = e.by.get(st.narrator_id) ?? { name: st.display_name, st: new Set<string>() };
+        b.st.add(String(r.status ?? "")); e.by.set(st.narrator_id, b); per.set(x.narrator_id, e);
+      }
+    }
+    for (const e of [...per.values()].sort((a, b) => b.routes.size - a.routes.size)) {
+      const sts = routes.filter((r) => e.routes.has(r.id)).map((r) => String(r.status ?? ""));
+      const count = new Map<string, number>(); sts.forEach((x) => count.set(x, (count.get(x) ?? 0) + 1));
+      if (e.routes.size < 3 || count.size < 2) continue;
+      const major = [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
+      const minor = [...e.by.values()].filter((b) => [...b.st].some((x) => x !== major));
+      attention.push({ kind: "اختلاف", tone: "rose", href: "#sub",
+        text: `${e.name}: رواه عنه ${minor.map((b) => b.name).join(" و")} ${[...new Set(minor.flatMap((b) => [...b.st].filter((x) => x !== major)))].join("/")}، والباقون ${major}` });
+      if (attention.length >= 2) break;
+    }
+    if (issues.length) attention.push({ kind: "الطبعات", tone: "warn", href: "#issues", text: `${issues.length} مواضع اختلفت فيها الطبعات في الأسماء أو الأرقام أو الألفاظ` });
+    const ids = new Set(links.map((l) => l.narrator_id));
+    const name = (id: number) => links.find((l) => l.narrator_id === id)?.display_name ?? "";
+    const ikh = [...ids].filter((id) => briefs[id]?.flags?.some((f) => /اختلط|اختلاط|تغي/.test(f))).map(name);
+    const tad = [...ids].filter((id) => briefs[id]?.flags?.some((f) => /دلس|تدليس/.test(f))).map(name);
+    if (ikh.length || tad.length)
+      attention.push({ kind: "رجال", tone: "warn", href: "#alerts",
+        text: [ikh.length ? `وُصف بالاختلاط أو التغير: ${ikh.slice(0, 3).join("، ")}` : "", tad.length ? `وبالتدليس: ${tad.slice(0, 3).join("، ")}` : ""].filter(Boolean).join(" · ") });
+    const weak = routes.filter((r) => r.usable === "لا يُستشهد به").length;
+    if (weak) attention.push({ kind: "اعتبار", tone: "info", href: "#routes", text: `${weak} طرق حكم الباحث بأنها لا يُستشهد بها` });
+    if (children.length) attention.push({ kind: "مدارات", tone: "info", href: `/madar/${children[0].id}`, text: `مدارات فرعية حددها الباحث: ${children.map((c) => c.label).join("، ")}` });
+  }
+
   return (
     <Studio scope={{hadith:cluster.hadith_id,madar:cluster.id,hadithTitle:cluster.hadith_title,people:fNarrators,
       routes:routes.map(r=>({id:Number(r.id),code:String(r.slug),excluded:r.usable==="لا يُستشهد به"}))}} key={cluster.id} madar={cluster.id} hadith={cluster.hadith_id} title={madar ? "المدار · "+madar.name : cluster.label}>
       <Pane tools="overview">
-      <div id="overview" className="ws-overview">
-      <Link href={`/hadith/${cluster.hadith_id}`} className="link">{cluster.hadith_title}</Link>
-      {parent&&<Link href={`/madar/${parent.id}`} className="link ms-3">المدار الأعلى · {parent.label}</Link>}
-      <span className="ms-3"><ReportLink hadith={cluster.hadith_id}/></span>
-      </div>
-      <div className="mt-4 grid gap-3 grid-cols-2 md:grid-cols-3">
-        <a href="#matrix-all" className="hover:opacity-80"><Stat icon={RouteIcon} tone="info" value={routes.length} label="طريقًا" /></a>
-        <a href="#matrix-marfu" className="hover:opacity-80"><Stat icon={Table2} value={marfu} label="مرفوع" /></a>
-        <a href="#matrix-mawquf" className="hover:opacity-80"><Stat icon={Table2} tone="warn" value={mawquf} label="موقوف" /></a>
-        <a href="#routes-text" className="hover:opacity-80"><Stat icon={FileCheck2} value={withText} label="لها نص من مصدرها" /></a>
-        <a href="#critics" className="hover:opacity-80"><Stat icon={Quote} tone="rose" value={critics.length} label="قولًا للأئمة" /></a>
-        <a href="#issues" className="hover:opacity-80"><Stat icon={AlertTriangle} tone="warn" value={issues.length} label="مشكلة في الطبعات" /></a>
-      </div>
+      <div id="overview" className="ov">
+        <p className="ov-stats">
+          <a href="#matrix-all"><b>{routes.length}</b> طريقًا</a><span aria-hidden="true">·</span>
+          <a href="#matrix-marfu" className="ov-marfu"><b>{marfu}</b> مرفوع</a><span aria-hidden="true">·</span>
+          <a href="#matrix-mawquf" className="ov-mawquf"><b>{mawquf}</b> موقوف</a><span aria-hidden="true">·</span>
+          <a href="#critics"><b>{critics.length}</b> قولًا للأئمة</a>
+          {issues.length > 0 && <><span aria-hidden="true">·</span><a href="#issues" className="ov-issue"><b>{issues.length}</b> مشكلات في الطبعات</a></>}
+          <span className="ov-report"><ReportLink hadith={cluster.hadith_id} /></span>
+        </p>
+        {parent && <p className="ov-parent">مدار فرعي داخل <Link href={`/madar/${parent.id}`}>{parent.label}</Link></p>}
 
-      {judgment && (
-        <div className="card mt-4 card-stripe flex gap-3 items-start" style={{ ["--stripe" as string]: "var(--accent)", background: "linear-gradient(to left, var(--accent-bg), #fff 70%)" }}>
-          <Gavel className="text-[var(--accent)] mt-1 shrink-0" size={20} />
-          <div>
-            <div className="text-sm text-[var(--muted)]">حكم الباحث ({judgment.by_whom}) — <span className="chip chip-accent">{judgment.status}</span></div>
-            <div className="mt-1 font-medium">{judgment.verdict_text}</div>
+        {lead && (
+          <section className="ov-hadith" aria-label="نص الحديث">
+            <div className="ov-label">رواية من الطرق · {lead.label}</div>
+            <p className="ov-text">
+              {lead.chain.length > 0 ? <Chain links={lead.chain} briefs={briefs} /> : null}
+              {lead.matn && <span className="ov-matn"> «{lead.matn.replace(/^[\s«"“]+|[\s»"”]+$/g, "")}»</span>}
+            </p>
+            <div className="ov-foot">
+              <GradeLegend />
+              <a href={`#${lead.slug}`}>اعرض هذا الطريق ومصادره ←</a>
+            </div>
+          </section>
+        )}
+
+        {judgment && (
+          <section className="ov-verdict" aria-label="حكم الباحث">
+            <div className="ov-label">حكم الباحث · {judgment.by_whom}{judgment.status ? ` · ${judgment.status}` : ""}</div>
+            <p>{judgment.verdict_text}</p>
+          </section>
+        )}
+
+        <section aria-label="أدوات الدراسة">
+          <h2 className="ov-h2">ادرس المدار</h2>
+          <div className="ov-tiles">
+            <a href="#tree"><b>شجرة الطرق</b><span>كيف وصل الحديث، وأين تجتمع الطرق</span></a>
+            <a href="#matrix"><b>مصفوفة الأسانيد</b><span>الرواة في أعمدة، فيظهر موضع الاختلاف</span></a>
+            <a href="#compare"><b>قارن الروايات</b><span>الأوجه ومواضع الاختلاف، ولفظان جنبًا إلى جنب</span></a>
+            <a href="#ilal-notes"><b>دفتر الباحث</b><span>ملاحظاتك وقراراتك، محفوظة للمشروع</span></a>
           </div>
-        </div>
-      )}
+        </section>
 
-      {children.length > 0 && (
-        <div className="card mt-4 flex flex-wrap items-center gap-2">
-          <Layers size={18} className="text-[var(--info)]" /><span className="font-semibold">مدارات فرعية حددها الباحث:</span>
-          {children.map((c) => <Link key={c.id} href={`/madar/${c.id}`} className="chip chip-info hover:underline">{c.label} · {c.routes} طرق</Link>)}
-          <span className="text-xs text-[var(--muted)]">طرقها داخلة في هذه الصفحة أيضًا</span>
-        </div>
-      )}
+        {attention.length > 0 && (
+          <section aria-label="ما يحتاج انتباهك">
+            <h2 className="ov-h2">ما يحتاج انتباهك</h2>
+            <div className="ov-list">
+              {attention.map((a, i) => (
+                <a key={i} href={a.href}>
+                  <span className={`ov-kind ov-${a.tone}`}>{a.kind}</span>
+                  <span className="ov-what">{a.text}</span>
+                  <span className="ov-go">افتح ←</span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
 
+        {clusterCritics.length > 0 && (
+          <section aria-label="أقوال الأئمة">
+            <h2 className="ov-h2">ماذا قال الأئمة؟ <small>الأقوال كما وردت، ولا نرجّح بينها</small></h2>
+            <div className="ov-quotes">
+              {clusterCritics.slice(0, 3).map((c) => (
+                <figure key={c.id}>
+                  <figcaption>{c.critic}</figcaption>
+                  <blockquote>«{String(c.text_verbatim).length > 180 ? String(c.text_verbatim).slice(0, 180) + "…" : c.text_verbatim}»</blockquote>
+                  <span>{[c.work, c.page ? `ص${c.page}` : null].filter(Boolean).join("، ")}</span>
+                </figure>
+              ))}
+            </div>
+            <a href="#critics" className="ov-more">كل الأقوال ({critics.length}) ←</a>
+          </section>
+        )}
+      </div>
       </Pane>
       <Pane tools="tree">
       <Section id="tree" icon={Network} title="شجرة الطرق" count={routes.length} />
