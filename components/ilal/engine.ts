@@ -31,6 +31,7 @@ export type Reading = { route: string; presence: string; value: string };
 export type Point = { id?: number; title: string; place: string; readings: Reading[] };
 export type Evidence = {
   key?: string;
+  favors?: string;
   label: string;
   body: string;
   source: string;
@@ -212,6 +213,7 @@ export function adapt(
   for (const q of d.qarain)
     evidence.push({
       key: "clue:" + q.id,
+      favors: str(q.favors),
       cluster:
         q.cluster_id != null && Number(q.cluster_id) !== Number(d.cluster.id)
           ? Number(q.cluster_id)

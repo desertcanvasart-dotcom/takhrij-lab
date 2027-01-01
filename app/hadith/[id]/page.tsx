@@ -18,6 +18,14 @@ export default async function HadithPage({ params }: { params: Promise<{ id: str
       <Link className="btn mt-3 me-2" href={`/hadith/${hadith.id}/audit`}>التدقيق العلمي</Link>
       <Link className="btn mt-3 me-2" href={`/assistant?hadith=${hadith.id}`}>المساعد البحثي</Link>
       <Link className="btn mt-3" href={`/hadith/${hadith.id}/report`}><FileCheck2 size={17}/> إعداد التقرير العلمي</Link>
+      <details className="card mt-3">
+        <summary className="link cursor-pointer">المحاكاة العلمية واختبار متانة الأحكام</summary>
+        <p>اختر مدارًا لاختبار أثر تغيّر الطرق والقرائن ضمنه وفي فروعه.</p>
+        <div className="flex flex-wrap gap-2 mt-2">
+          {madars.map(m=><Link key={m.id} className="btn" href={`/madar/${m.id}#simulation`}>{m.sahabi || m.label} · {m.id}</Link>)}
+          {!madars.length && "لا توجد مدارات لهذا الحديث بعد."}
+        </div>
+      </details>
       <Section icon={GitFork} tone="info" title="المدارات" count={madars.filter((m) => !m.parent_id).length} />
       <div className="grid gap-4 md:grid-cols-2">
         {madars.filter((m) => !m.parent_id).map((m) => (
