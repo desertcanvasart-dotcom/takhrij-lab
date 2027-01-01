@@ -3,6 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { mergeNotes, readBook, type Entry } from "./research";
 
 const device = "takhrij:research-key";
+const researcherKey = "takhrij:researcher";
+// بلا رمز شخصي يُحفظ الدفتر في الدفتر المشترك للمشروع في قاعدة البيانات
+export const PROJECT = "project";
+const stored = () => localStorage.getItem(device) || "";
+const current = () => stored() || PROJECT;
+export const researcher = () => { try { return localStorage.getItem(researcherKey) || ""; } catch { return ""; } };
 const prefix = "takhrij:madar:";
 type Book = { entries: Entry[]; base: Entry[]; revision: number };
 const equal = (a: Entry[], b: Entry[]) =>
@@ -28,6 +34,7 @@ async function request(code: string, id: number, write?: Book) {
       ...(code
         ? { "X-Notebook-Key": code }
         : { "X-Notebook-Action": "create" }),
+      ...(researcher() ? { "X-Researcher": encodeURIComponent(researcher()) } : {}),
     },
     body: JSON.stringify({
       id,
@@ -51,14 +58,14 @@ function keys() {
 async function reconcile(key: string, code: string, change: () => void) {
   const id = Number(key.slice(prefix.length));
   for (let attempt = 0; attempt < 6; attempt++) {
-    if (localStorage.getItem(device) !== code) return;
+    if (current() !== code) return;
     const sent = load(key),
       dirty = !equal(sent.entries, sent.base);
     const result = await request(code, id, dirty ? sent : undefined);
-    if (localStorage.getItem(device) !== code) return;
-    const current = load(key);
+    if (current() !== code) return;
+    const now = load(key);
     if (!Number.isSafeInteger(result.revision)) throw Error();
-    if (result.revision < current.revision) continue;
+    if (result.revision < now.revision) continue;
     const remote = readBook(
       JSON.stringify({ key, entries: result.entries }),
       key,
@@ -69,13 +76,13 @@ async function reconcile(key: string, code: string, change: () => void) {
       result.revision === sent.revision + 1 &&
       equal(remote, sent.entries);
     const entries = mergeNotes(
-      acknowledged ? sent.entries : current.base,
-      current.entries,
+      acknowledged ? sent.entries : now.base,
+      now.entries,
       remote,
     );
     if (
-      result.revision !== current.revision ||
-      !equal(entries, current.entries)
+      result.revision !== now.revision ||
+      !equal(entries, now.entries)
     ) {
       store(key, { base: remote, revision: result.revision, entries });
       change();
@@ -101,7 +108,7 @@ export function useSync(id: number) {
       if (unsaved.current) return;
       try {
         set(load(key).entries);
-        link(localStorage.getItem(device) || "");
+        link(current());
       } catch {
         notify("تعذّر فتح الدفتر المحلي. احتفظ بنسخة احتياطية.");
       }
@@ -114,8 +121,7 @@ export function useSync(id: number) {
       }
       running = true;
       try {
-        const token = localStorage.getItem(device);
-        if (!token) return;
+        const token = current();
         working(true);
         statusText("جارٍ المزامنة…");
         const pending = keys().filter((k) => {
@@ -186,13 +192,13 @@ export function useSync(id: number) {
   }, [key]);
   function commit(items: Entry[]) {
     try {
-      if ((localStorage.getItem(device) || "") !== code) throw Error();
+      if (current() !== code) throw Error();
       const b = load(key);
       b.entries = mergeNotes(entries, items, b.entries);
       store(key, b);
       unsaved.current = false;
       set(b.entries);
-      notify("حُفظ الدفتر على هذا الجهاز");
+      notify(code === PROJECT ? "حُفظ، ويُرفع إلى قاعدة بيانات المشروع" : "حُفظ الدفتر");
       refresh.current();
     } catch {
       unsaved.current = true;
@@ -206,7 +212,7 @@ export function useSync(id: number) {
     try {
       const result = await request(input, id);
       const token = input || result.code;
-      if (!/^[a-f0-9]{64}$/.test(token) || localStorage.getItem(device))
+      if (!/^[a-f0-9]{64}$/.test(token) || stored())
         throw Error();
       localStorage.setItem(device, token);
       link(token);
@@ -237,7 +243,7 @@ export function useSync(id: number) {
         return;
       localStorage.removeItem(device);
       all.forEach((k) => localStorage.removeItem(k));
-      link("");
+      link(PROJECT);
       set([]);
       statusText("");
       notify("");
@@ -266,10 +272,32 @@ export function SyncControls({
   const [input, type] = useState(""),
     [visible, show] = useState(false),
     [copyLabel, label] = useState("نسخ الرمز");
+  const [name, setName] = useState(researcher());
+  const nameField = (
+    <label className="il-row">
+      <span>اسم الباحث</span>
+      <input value={name} placeholder="يُسجَّل مع كل ملاحظة وقرار" onChange={(e) => setName(e.target.value)}
+        onBlur={() => { try { localStorage.setItem(researcherKey, name.trim()); } catch {} }} />
+    </label>
+  );
+  if (b.code === PROJECT)
+    return (
+      <div className="il-sync">
+        <div className="il-row">
+          <b>محفوظ في قاعدة بيانات المشروع</b>
+          <small role="status">{b.status}</small>
+        </div>
+        <small>الدفتر مشترك بين من يدخل التطبيق، ويظهر على كل جهاز. كل ملاحظة وقرار يُسجَّل باسم كاتبه ووقته.</small>
+        {nameField}
+        <div className="il-row">
+          <button disabled={b.busy} onClick={b.refresh}>مزامنة الآن</button>
+        </div>
+      </div>
+    );
   return (
     <div className="il-sync">
       <div className="il-row">
-        <b>{b.code ? "مزامنة دفتر الباحث" : "محفوظ على هذا الجهاز"}</b>
+        <b>{b.code ? "دفتر شخصي برمز" : "محفوظ على هذا الجهاز"}</b>
         <small role="status">{b.status}</small>
       </div>
       {b.code ? (
@@ -372,11 +400,10 @@ export function SyncControls({
 export async function reportEntries(id: number) {
   const key = prefix + id;
   const local = load(key);
-  const code = localStorage.getItem(device);
-  if (!code) return { entries: local.entries, offline: false };
+  const code = current();
   try {
     const remote = await request(code, id);
-    if (localStorage.getItem(device) !== code) throw Error();
+    if (current() !== code) throw Error();
     const latest = load(key);
     const rows = readBook(
       JSON.stringify({ key, entries: remote.entries }),
@@ -387,7 +414,7 @@ export async function reportEntries(id: number) {
       offline: false,
     };
   } catch {
-    if (localStorage.getItem(device) !== code) throw Error();
+    if (current() !== code) throw Error();
     return { entries: local.entries, offline: true };
   }
 }

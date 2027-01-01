@@ -1,6 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { sql } from "@/lib/db";
-import { readBook, type Entry } from "@/components/ilal/research";
+import { readBook, versionId, threadOf, type Entry } from "@/components/ilal/research";
+
+// الدفتر المشترك للمشروع. التطبيق كله خلف كلمة المرور، فمن وصل إلى هنا باحث مأذون له.
+const PROJECT = "project";
 
 let setup: Promise<void> | undefined;
 function prepare() {
@@ -14,6 +17,15 @@ function prepare() {
  cluster_id integer REFERENCES takhrij.clusters(id),
  revision integer NOT NULL, entries jsonb NOT NULL,
  PRIMARY KEY(owner_digest,cluster_id))`;
+      await tx`CREATE TABLE IF NOT EXISTS takhrij.research_entries (
+ owner_digest text NOT NULL REFERENCES takhrij.research_owners(digest),
+ cluster_id integer NOT NULL REFERENCES takhrij.clusters(id),
+ entry_key text NOT NULL, kind text NOT NULL, thread text,
+ title text NOT NULL, body text NOT NULL, source text NOT NULL, payload jsonb NOT NULL,
+ created_by text, created_at timestamptz NOT NULL DEFAULT now(), removed_at timestamptz,
+ PRIMARY KEY(owner_digest,cluster_id,entry_key))`;
+      await tx`INSERT INTO takhrij.research_owners(digest) VALUES('project') ON CONFLICT DO NOTHING`;
+      await tx`ALTER TABLE takhrij.research_entries ENABLE ROW LEVEL SECURITY`;
       await tx`ALTER TABLE takhrij.research_owners ENABLE ROW LEVEL SECURITY`;
       await tx`ALTER TABLE takhrij.research_books ENABLE ROW LEVEL SECURITY`;
       await tx`REVOKE ALL ON takhrij.research_owners,takhrij.research_books FROM PUBLIC`;
@@ -46,8 +58,10 @@ export async function POST(request: Request) {
   const code = create
     ? randomBytes(32).toString("hex")
     : request.headers.get("x-notebook-key") || "";
-  if (!/^[a-f0-9]{64}$/.test(code)) return reply({}, 401);
-  const digest = createHash("sha256").update(code).digest("hex");
+  const shared = !create && code === PROJECT;
+  if (!shared && !/^[a-f0-9]{64}$/.test(code)) return reply({}, 401);
+  const digest = shared ? PROJECT : createHash("sha256").update(code).digest("hex");
+  const by = decodeURIComponent(request.headers.get("x-researcher") || "").trim().slice(0, 80) || null;
   let id: number,
     revision: number | undefined,
     entries: Entry[] = [];
@@ -113,7 +127,10 @@ export async function POST(request: Request) {
  VALUES(${digest},${id},1,${json}::text::jsonb) ON CONFLICT DO NOTHING RETURNING revision`
           : await sql`UPDATE takhrij.research_books SET revision=revision+1,entries=${json}::text::jsonb
  WHERE owner_digest=${digest} AND cluster_id=${id} AND revision=${revision} RETURNING revision`;
-      if (saved.length) return reply({ revision: saved[0].revision, entries });
+      if (saved.length) {
+        await index(digest, id, entries, by).catch((e) => console.error("research_entries", e));
+        return reply({ revision: saved[0].revision, entries });
+      }
     }
     const [current] =
       await sql`SELECT revision,entries FROM takhrij.research_books WHERE owner_digest=${digest} AND cluster_id=${id}`;
@@ -124,4 +141,25 @@ export async function POST(request: Request) {
   } catch {
     return reply({}, 503);
   }
+}
+
+const kindOf = (e: Entry) =>
+  e.revision ? "قرار" : e.review ? "مراجعة" : e.opinion ? "رأي" : e.site ? "موضع" : "ملاحظة";
+
+/** صف لكل ملاحظة أو قرار: يُضاف الجديد باسم كاتبه، ويُعلَّم المحذوف ولا يُمحى */
+async function index(digest: string, cluster: number, entries: Entry[], by: string | null) {
+  const rows = entries.map((e) => ({
+    owner_digest: digest, cluster_id: cluster, entry_key: versionId(e), kind: kindOf(e),
+    thread: threadOf(e) || null, title: e.title, body: e.body, source: e.source,
+    payload: JSON.stringify(e), created_by: by,
+  }));
+  await sql.begin(async (tx) => {
+    for (const r of rows)
+      await tx`INSERT INTO takhrij.research_entries(owner_digest,cluster_id,entry_key,kind,thread,title,body,source,payload,created_by)
+        VALUES(${r.owner_digest},${r.cluster_id},${r.entry_key},${r.kind},${r.thread},${r.title},${r.body},${r.source},${r.payload}::text::jsonb,${r.created_by})
+        ON CONFLICT (owner_digest,cluster_id,entry_key) DO UPDATE SET removed_at = NULL`;
+    const keys = rows.map((r) => r.entry_key);
+    await tx`UPDATE takhrij.research_entries SET removed_at = now()
+      WHERE owner_digest=${digest} AND cluster_id=${cluster} AND removed_at IS NULL AND NOT (entry_key = ANY(${keys}))`;
+  });
 }
