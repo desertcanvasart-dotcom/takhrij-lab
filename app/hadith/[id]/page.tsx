@@ -15,6 +15,7 @@ export default async function HadithPage({ params }: { params: Promise<{ id: str
     <div>
       <Link href="/" className="text-sm text-[var(--muted)] inline-flex items-center gap-1"><ArrowRight size={14} />الأحاديث</Link>
       <h1 className="nass text-3xl font-bold mt-1">{hadith.title}</h1>
+      <Link className="btn mt-3 me-2" href={`/patterns?hadith=${hadith.id}`}>الأنماط الحديثية</Link>
       <Link className="btn mt-3 me-2" href={`/critics?hadith=${hadith.id}`}>موسوعة النقاد</Link>
       <Link className="btn mt-3 me-2" href={`/hadith/${hadith.id}/audit`}>التدقيق العلمي</Link>
       <Link className="btn mt-3 me-2" href={`/assistant?hadith=${hadith.id}`}>المساعد البحثي</Link>

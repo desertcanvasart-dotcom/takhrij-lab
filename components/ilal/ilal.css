@@ -551,3 +551,18 @@
 .ilal28 .ec43 table { width: 100%; min-width: 30rem; }
 .ilal28 .ec43 :is(td,th) { text-align: center; padding: .25rem; border-bottom: 1px solid var(--line); }
 .ilal28 .ec43 thead { background: var(--accent-bg); }
+
+.ilal28.pt44 { line-height: 1.85; }
+.pt44 .pt-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.75rem; }
+.pt44 .pt-stats div,.pt44 .pt-controls { background:var(--accent-bg); padding:.85rem; border-radius:12px; }
+.pt44 .pt-stats b { display:block; font-size:1.5rem; color:var(--accent); }
+.pt44 .pt-card { border:1px solid var(--line); border-inline-start:3px solid var(--accent); padding:.7rem; border-radius:12px; }
+.ilal28.pt44 .pt-title { display:grid; grid-template-columns:minmax(0,1fr) auto; width:100%; background:white; border:none; border-radius:8px; text-align:start; margin:0; }
+.pt44 .pt-title small { grid-column:1/-1; }
+.pt44 .pt-title b { font-size:1.12rem; }
+.pt44 .pt-title span { color:var(--muted); }
+.pt44 .pt-note { background:#faf6eb; border-inline-start:3px solid #bb8f42; border-radius:9px; padding:.7rem; margin-block:.45rem; }
+.pt44 article { border-top:1px solid var(--line); margin-top:.7rem; padding:.8rem; }
+.pt44 article .nass { font-size:1.2rem; padding-block:.45rem; }
+.pt44 .pt-studies { display:flex; gap:.8rem; overflow:auto; max-height:10rem; flex-wrap:wrap; }
+@media(max-width:720px){ .pt44 .pt-stats { grid-template-columns: repeat(2,minmax(0,1fr)); } .ilal28.pt44 .pt-title { grid-template-columns:minmax(0,1fr); } }
