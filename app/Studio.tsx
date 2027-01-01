@@ -1,4 +1,6 @@
 "use client";
+import ResearchBar from "./ResearchBar";
+import { type Scope, rememberStudy } from "@/lib/studySession";
 import {
   createContext,
   useContext,
@@ -62,7 +64,9 @@ export default function Studio({
   hadith,
   madar,
   title,
+  scope,
 }: {
+  scope: Scope;
   children: ReactNode;
   hadith: number;
   madar: number;
@@ -76,7 +80,9 @@ export default function Studio({
   const label = space.tools.find(([id]) => tool === id)?.[1];
   useEffect(() => {
     let frame = 0;
+    let observer: MutationObserver | undefined;
     function follow() {
+      observer?.disconnect();
       let anchor = "";
       try {
         anchor = decodeURIComponent(location.hash.slice(1));
@@ -87,7 +93,7 @@ export default function Studio({
       const target = anchor ? document.getElementById(anchor) : null;
       const route = target?.hasAttribute("data-route") || false;
       if (route && target?.dataset.routeId)
-        setReference({ id: Number(target.dataset.routeId), code: anchor });
+        rememberStudy({ reference: Number(target.dataset.routeId) });
       const next = resolveTool(anchor, route);
       const preset = presetFor(anchor);
       if (preset)
@@ -114,9 +120,40 @@ export default function Studio({
             : document.getElementById(next);
         if (detail instanceof HTMLDetailsElement) detail.open = true;
         if (!anchor) return;
+        if (/^person-\d+$/.test(anchor))
+          window.dispatchEvent(
+            new CustomEvent("tree:narrator", {
+              detail: Number(anchor.slice(7)),
+            }),
+          );
+        if (/^decision-\d+$/.test(anchor))
+          window.dispatchEvent(
+            new CustomEvent("study:decision", {
+              detail: Number(anchor.slice(9)),
+            }),
+          );
+        if (/^note-\d+$/.test(anchor) && view && !target) {
+          const ready = document.getElementById(anchor);
+          if (ready) {
+            ready.focus();
+            ready.scrollIntoView({ block: "start" });
+            return;
+          }
+          observer = new MutationObserver(() => {
+            const hit = document.getElementById(anchor);
+            if (hit) {
+              observer?.disconnect();
+              hit.focus();
+              hit.scrollIntoView({ block: "start" });
+            }
+          });
+          observer.observe(view, { childList: true, subtree: true });
+        }
         const el =
           target &&
-          (route || anchor === "balance" || anchor.startsWith("proof-"))
+          (route ||
+            anchor === "balance" ||
+            /^(proof|critic|note)-/.test(anchor))
             ? target
             : view;
         el?.focus({ preventScroll: true });
@@ -134,31 +171,13 @@ export default function Studio({
       )
         follow();
     }
-    function opened(e: Event) {
-      const el = e.target;
-      if (
-        el instanceof HTMLDetailsElement &&
-        el.open &&
-        el.dataset.routeId &&
-        el.dataset.route
-      )
-        setReference({
-          id: Number(el.dataset.routeId),
-          code: el.dataset.route,
-        });
-    }
-    document.addEventListener("toggle", opened, true);
-    function remember(e: Event) {
-      setReference((e as CustomEvent<Reference>).detail);
-    }
-    window.addEventListener("study:reference", remember);
+    window.dispatchEvent(new Event("study:init"));
     follow();
     window.addEventListener("hashchange", follow);
     window.addEventListener("click", repeated);
     return () => {
       cancelAnimationFrame(frame);
-      document.removeEventListener("toggle", opened, true);
-      window.removeEventListener("study:reference", remember);
+      observer?.disconnect();
       window.removeEventListener("hashchange", follow);
       window.removeEventListener("click", repeated);
     };
@@ -273,6 +292,7 @@ export default function Studio({
                 ))}
               </select>
             </nav>
+            <ResearchBar scope={scope} tool={tool} onReference={setReference} />
             <div id="ws-view" tabIndex={-1}>
               <div className="ws-context">
                 <a href={"/hadith/" + hadith}>الحديث</a> /{" "}

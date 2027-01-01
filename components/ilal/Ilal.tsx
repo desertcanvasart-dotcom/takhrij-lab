@@ -1,4 +1,5 @@
 "use client";
+import {onRestore, rememberStudy} from "@/lib/studySession";
 import { useMemo, useState, useEffect } from "react";
 import {
   branches,
@@ -75,6 +76,7 @@ export default function Ilal({ study: base, context }: Pick) {
       filter(0);
       pickWitnesses(Array.isArray(detail) ? [] : detail.witnesses);
       pick(-1);
+      rememberStudy({reference:chosen[0].id});
       first(chosen[0].id);
       second(chosen[1].id);
       jumpTo("investigate-pair");
@@ -100,13 +102,17 @@ export default function Ilal({ study: base, context }: Pick) {
     f?.groups.find((g) => !g.routes.includes(a))?.routes[0] ??
     rs.find((r) => r !== a);
   useEffect(()=>{
-    if(left && a && a.id===left) window.dispatchEvent(new CustomEvent("study:reference",{detail:{id:a.id,code:a.code}}))
-  },[left,a?.id,a?.code]);
+    if(left && a?.id===left && b) rememberStudy({pair:[left,b.id]});
+  },[left,a?.id,b?.id]);
+  useEffect(()=>onRestore(s=>{
+    filter(0);pick(s.pair.length===2?-1:0);first(s.pair[0]??0);second(s.pair[1]??0);pickWitnesses([]);
+  }),[]);
   const label = (r: Route) =>
     f?.groups.find((g) => g.routes.includes(r))?.label ??
     (f ? "غير مفحوص في هذا الموضع" : r.status);
 
   function change(i: number) {
+    rememberStudy({pair:[]});
     pickWitnesses([]);
     pick(i);
     first(0);
@@ -121,11 +127,11 @@ export default function Ilal({ study: base, context }: Pick) {
             value={r.id}
             onChange={(e) => {
               if (isLeft) {
-                first(+e.target.value);
+                rememberStudy({reference:+e.target.value});first(+e.target.value);
                 second(other.id);
               } else {
                 second(+e.target.value);
-                first(other.id);
+                rememberStudy({reference:other.id});first(other.id);
               }
             }}
           >
@@ -298,7 +304,7 @@ export default function Ilal({ study: base, context }: Pick) {
                   <button
                     key={r.id}
                     onClick={() => {
-                      first(r.id);
+                      rememberStudy({reference:r.id});first(r.id);
                       second(0);
                     }}
                   >

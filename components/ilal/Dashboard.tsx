@@ -1,5 +1,7 @@
 "use client";
-import { useMemo, useState } from "react";
+
+import {onRestore, rememberStudy} from "@/lib/studySession";
+import { useEffect, useMemo, useState } from "react";
 import { scan, type Study, type Route } from "./engine";
 import {
   investigation,
@@ -61,6 +63,13 @@ export default function Dashboard({ study, book, compare, context }: Props) {
     [chosen, select] = useState(""),
     [metric, expand] = useState(""),
     [drafts, update] = useState<Record<string, Draft>>({});
+  useEffect(()=>{
+    function reveal(id:string){setFilter("all");expand("");select(id)}
+    const focus=(e:Event)=>reveal((e as CustomEvent).detail);
+    window.addEventListener("study:issue",focus);
+    const off=onRestore(s=>reveal(s.issue));
+    return ()=>{off();window.removeEventListener("study:issue",focus)};
+  },[]);
   const pending = issues.length - done;
   const visible = issues.filter(
     (x) =>
@@ -226,7 +235,7 @@ export default function Dashboard({ study, book, compare, context }: Props) {
                 <button
                   key={x.id}
                   aria-pressed={x === issue}
-                  onClick={() => select(x.id)}
+                  onClick={() => {select(x.id);rememberStudy({issue:x.id,question:x.finding.title})}}
                 >
                   {x.finding.title}
                   <small>

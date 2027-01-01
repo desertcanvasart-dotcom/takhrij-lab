@@ -4,13 +4,13 @@ export const dynamic = "force-dynamic";
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ space?: string }>;
+  searchParams: Promise<{ space?: string; tool?:string }>;
 }) {
-  const { space } = await searchParams;
+  const { space,tool } = await searchParams;
   const rows = await getHadiths();
   return (
     <Hub
-      area={space}
+      area={space} start={tool}
       items={rows.map((h) => ({
         id: h.id,
         title: h.title,

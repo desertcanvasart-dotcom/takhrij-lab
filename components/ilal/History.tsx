@@ -414,6 +414,14 @@ export default function History({ study, book }: { study: Study; book: Book }) {
     append("db:" + target, snapshot);
     if (groups.has("record:" + j.id)) append("record:" + j.id, snapshot);
   }
+  useEffect(()=>{
+    function reveal(e:Event){
+      const match=[...groups].find(([key,versions])=>key.startsWith("db:")&&versions.some(v=>v.record===(e as CustomEvent).detail));
+      if(match)select(match[0]);
+    }
+    window.addEventListener("study:decision",reveal);
+    return ()=>window.removeEventListener("study:decision",reveal);
+  });
   const options = [...groups].filter(
     ([k, list]) =>
       (scope === "conflict"

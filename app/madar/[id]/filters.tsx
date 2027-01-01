@@ -1,4 +1,5 @@
 "use client";
+import {rememberStudy} from "@/lib/studySession";
 // شريط التصفية: يصفّي المصفوفة وقائمة الطرق معًا.
 // إذا اختير راوٍ وصيغة معًا فالصيغة صيغته هو عن شيخه (لتتبع تصريح المدلس بالسماع).
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -138,7 +139,7 @@ export default function Filters({
         <select
           aria-label="الراوي"
           value={nar}
-          onChange={(e) => setNar(e.target.value ? Number(e.target.value) : "")}
+          onChange={(e) => {setNar(e.target.value ? Number(e.target.value) : "");rememberStudy({narrator:Number(e.target.value)||null})}}
           className="field px-1.5 py-1 max-w-[14rem]"
         >
           <option value="">أي راوٍ</option>
