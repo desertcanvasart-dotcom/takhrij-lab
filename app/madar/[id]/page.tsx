@@ -12,7 +12,7 @@ import Compare from "./compare";
 import {readings} from "@/lib/diff";
 import { SubMadars, NarratorAlerts, chainsOf } from "./analysis";
 import Usability from "./Usability";
-import Studio,{Pane} from "../../Studio";
+import Studio,{Pane,ReportLink} from "../../Studio";
 import Matrix, { type MRow, type Cell } from "./matrix";
 import Filters, { type FRoute } from "./filters";
 import { sighaOf } from "@/lib/sigha";
@@ -136,7 +136,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
     const ph: Record<number, string[]> = {};
     for (const l of links) if (l.route_id === r.id) { const k = sighaOf(l.phrase_from_above); if (k.length) ph[l.narrator_id] = [...new Set([...(ph[l.narrator_id] ?? []), ...k])]; }
     return { slug: r.slug as string, status: r.status as string | null, usable: (r.usable as string | null) ?? null, ph,
-      hasText: (srcByRoute.get(r.id) || []).some((s) => s.witness), nids: [...new Set((byRoute.get(r.id) || []).map((l) => l.narrator_id))] };
+      hasText: (srcByRoute.get(r.id) || []).some((s) => !s.superseded && s.witness), nids: [...new Set((byRoute.get(r.id) || []).map((l) => l.narrator_id))] };
   });
   const narCount = new Map<number, { id: number; name: string; n: number }>();
   for (const r of routes) for (const l of byRoute.get(r.id) || []) {
@@ -146,7 +146,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
   }
   const fNarrators = [...narCount.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, "ar"));
   const marfu = routes.filter((r) => r.status === "مرفوع").length, mawquf = routes.filter((r) => r.status === "موقوف").length;
-  const withText = routes.filter((r) => (srcByRoute.get(r.id) || []).some((s) => s.witness)).length;
+  const withText = fRoutes.filter(r=>r.hasText).length;
 
   return (
     <Studio key={cluster.id} madar={cluster.id} hadith={cluster.hadith_id} title={madar ? "المدار · "+madar.name : cluster.label}>
@@ -154,13 +154,13 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       <div id="overview" className="ws-overview">
       <Link href={`/hadith/${cluster.hadith_id}`} className="link">{cluster.hadith_title}</Link>
       {parent&&<Link href={`/madar/${parent.id}`} className="link ms-3">المدار الأعلى · {parent.label}</Link>}
-      <Link className="link ms-3" href={`/hadith/${cluster.hadith_id}/report`}>التقرير العلمي</Link>
+      <span className="ms-3"><ReportLink hadith={cluster.hadith_id}/></span>
       </div>
       <div className="mt-4 grid gap-3 grid-cols-2 md:grid-cols-3">
-        <a href="#matrix" className="hover:opacity-80"><Stat icon={RouteIcon} tone="info" value={routes.length} label="طريقًا" /></a>
-        <a href="#matrix" className="hover:opacity-80"><Stat icon={Table2} value={marfu} label="مرفوع" /></a>
-        <a href="#matrix" className="hover:opacity-80"><Stat icon={Table2} tone="warn" value={mawquf} label="موقوف" /></a>
-        <a href="#routes" className="hover:opacity-80"><Stat icon={FileCheck2} value={withText} label="لها نص من مصدرها" /></a>
+        <a href="#matrix-all" className="hover:opacity-80"><Stat icon={RouteIcon} tone="info" value={routes.length} label="طريقًا" /></a>
+        <a href="#matrix-marfu" className="hover:opacity-80"><Stat icon={Table2} value={marfu} label="مرفوع" /></a>
+        <a href="#matrix-mawquf" className="hover:opacity-80"><Stat icon={Table2} tone="warn" value={mawquf} label="موقوف" /></a>
+        <a href="#routes-text" className="hover:opacity-80"><Stat icon={FileCheck2} value={withText} label="لها نص من مصدرها" /></a>
         <a href="#critics" className="hover:opacity-80"><Stat icon={Quote} tone="rose" value={critics.length} label="قولًا للأئمة" /></a>
         <a href="#issues" className="hover:opacity-80"><Stat icon={AlertTriangle} tone="warn" value={issues.length} label="مشكلة في الطبعات" /></a>
       </div>
@@ -338,6 +338,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
 
       </Pane>
       <Pane tools="matrix">
+      <a href="#routes" className="link">عرض الطرق بنفس المرشحات</a>
       <Section id="matrix" icon={Table2} tone="info" title="مصفوفة الأسانيد" count={routes.length}>
         <span className="text-sm font-normal text-[var(--muted)]">الرواة في أعمدة من الصحابي نزولًا، فيظهر موضع الاختلاف</span>
       </Section>
@@ -358,14 +359,14 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         {routes.map((r) => {
           const chain = (byRoute.get(r.id) || []).sort((a, b) => a.position - b.position);
           const srcs = srcByRoute.get(r.id) || [];
-          const hasText = srcs.some((s) => s.witness);
+          const hasText = srcs.some((s) => !s.superseded && s.witness);
           // صيغ الأداء تُحفظ مع إسناد كل مصدر؛ نأخذها من أول مصدر له إسناد مقطّع
           const firstLoc = srcs.find((s) => !s.superseded && links.some((l) => l.route_id === r.id && l.location_id === s.location_id));
           const phrases = new Map<number, string | null>();
           if (firstLoc) for (const l of links) if (l.route_id === r.id && l.location_id === firstLoc.location_id) phrases.set(l.narrator_id, l.phrase_from_above);
           const shown = chain.map((l) => (l.phrase_from_above || !phrases.has(l.narrator_id) ? l : { ...l, phrase_from_above: phrases.get(l.narrator_id) ?? null }));
           return (
-            <details key={r.id} tabIndex={-1} id={r.slug} data-route={r.slug} className="card card-hover card-stripe group" style={{ ["--stripe" as string]: r.status === "موقوف" ? "var(--warn)" : "var(--accent)" }}>
+            <details key={r.id} tabIndex={-1} id={r.slug} data-route={r.slug} data-route-id={r.id} className="card card-hover card-stripe group" style={{ ["--stripe" as string]: r.status === "موقوف" ? "var(--warn)" : "var(--accent)" }}>
               <summary className="cursor-pointer list-none flex flex-wrap items-center gap-2">
                 <ChevronDown size={16} className="text-[var(--muted)] transition-transform group-open:rotate-180" />
                 <span className="font-mono text-xs text-[var(--muted)]">{r.slug}</span>
@@ -375,7 +376,11 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
                 {hasText ? <span className="chip chip-accent"><FileCheck2 />له نص</span> : <span className="chip chip-warn"><FileX2 />بلا نص بعد</span>}
                 <span className="flex-1 min-w-[min(18rem,100%)] leading-8"><Chain links={shown} briefs={briefs} short /></span>
               </summary>
-              <div className="mt-3 grid gap-3">
+              <div className="mt-3 grid grid-cols-1 gap-3">
+                <div className="flex flex-wrap gap-3 text-sm">
+                  <a className="link" href="#routes">العودة إلى المرشحات</a>
+                  <a className="link" href={`/hadith/${cluster.hadith_id}/report?route=${r.id}`}>تقرير بمرجع <bdi>{r.slug}</bdi></a>
+                </div>
                 {r.sahabi_as_named && <div className="text-sm"><span className="text-[var(--muted)]">تسمية الصحابي كما وردت: </span>{r.sahabi_as_named}</div>}
                 {r.verdict && <div className="text-sm"><span className="text-[var(--muted)]">حكم الباحث: </span>{r.verdict}</div>}
                 {r.note && <div className="text-sm"><span className="text-[var(--muted)]">ملاحظة: </span>{r.note}</div>}

@@ -8,9 +8,31 @@ import {
 } from "react";
 import { ArrowLeft, Search } from "lucide-react";
 import { icons } from "./spaceIcons";
-import { spaces, toolSpace, resolveTool, destination } from "./spaces";
+import {
+  spaces,
+  toolSpace,
+  resolveTool,
+  destination,
+  presetFor,
+} from "./spaces";
 import { norm } from "@/lib/arabic";
 const Active = createContext<string | null>(null);
+type Reference = { id: number; code: string };
+const ReportContext = createContext<Reference | null>(null);
+export function ReportLink({ hadith }: { hadith: number }) {
+  const ref = useContext(ReportContext);
+  return (
+    <a className="link" href={destination("report", hadith, ref?.id)}>
+      التقرير العلمي
+      {ref && (
+        <>
+          {" "}
+          · <bdi>{ref.code}</bdi>
+        </>
+      )}
+    </a>
+  );
+}
 export function Pane({
   tools,
   children,
@@ -49,6 +71,7 @@ export default function Studio({
   const [tool, select] = useState("overview"),
     [query, search] = useState(""),
     [notice, tell] = useState("");
+  const [reference, setReference] = useState<Reference | null>(null);
   const space = toolSpace(tool);
   const label = space.tools.find(([id]) => tool === id)?.[1];
   useEffect(() => {
@@ -63,7 +86,14 @@ export default function Studio({
       if (anchor === "content") return;
       const target = anchor ? document.getElementById(anchor) : null;
       const route = target?.hasAttribute("data-route") || false;
+      if (route && target?.dataset.routeId)
+        setReference({ id: Number(target.dataset.routeId), code: anchor });
       const next = resolveTool(anchor, route);
+      const preset = presetFor(anchor);
+      if (preset)
+        window.dispatchEvent(
+          new CustomEvent("routes:preset", { detail: preset }),
+        );
       select(next);
       search("");
       const filtered = route && target?.hidden;
@@ -104,11 +134,31 @@ export default function Studio({
       )
         follow();
     }
+    function opened(e: Event) {
+      const el = e.target;
+      if (
+        el instanceof HTMLDetailsElement &&
+        el.open &&
+        el.dataset.routeId &&
+        el.dataset.route
+      )
+        setReference({
+          id: Number(el.dataset.routeId),
+          code: el.dataset.route,
+        });
+    }
+    document.addEventListener("toggle", opened, true);
+    function remember(e: Event) {
+      setReference((e as CustomEvent<Reference>).detail);
+    }
+    window.addEventListener("study:reference", remember);
     follow();
     window.addEventListener("hashchange", follow);
     window.addEventListener("click", repeated);
     return () => {
       cancelAnimationFrame(frame);
+      document.removeEventListener("toggle", opened, true);
+      window.removeEventListener("study:reference", remember);
       window.removeEventListener("hashchange", follow);
       window.removeEventListener("click", repeated);
     };
@@ -120,140 +170,161 @@ export default function Studio({
   );
   return (
     <Active.Provider value={tool}>
-      <div className="ws-studio">
-        <aside className="ws-rail">
-          <a className="ws-back" href={"/hadith/" + hadith}>
-            كل مدارات الحديث <ArrowLeft size={16} />
-          </a>
-          <label className="ws-find">
-            <Search size={16} />
-            <input
-              aria-label="البحث عن أداة"
-              type="search"
-              placeholder="ابحث عن أداة…"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-          </label>
-          <nav aria-label="مساحات المدار">
-            {query ? (
-              matches.length ? (
-                matches.map(([id, name]) => (
-                  <a key={id} href={"#" + id} onClick={() => search("")}>
-                    {name}
-                  </a>
-                ))
-              ) : (
-                <p>لا توجد أداة مطابقة</p>
-              )
-            ) : (
-              spaces.map((s, i) => {
-                const Icon = icons[i];
-                return (
-                  <div key={s.id}>
-                    <a
-                      className="ws-group"
-                      href={"#" + s.tools[0][0]}
-                      aria-current={s === space ? "true" : undefined}
-                    >
-                      <Icon size={18} />
-                      {s.label}
+      <ReportContext.Provider value={reference}>
+        <div className="ws-studio">
+          <aside className="ws-rail">
+            <a className="ws-back" href={"/hadith/" + hadith}>
+              كل مدارات الحديث <ArrowLeft size={16} />
+            </a>
+            <label className="ws-find">
+              <Search size={16} />
+              <input
+                aria-label="البحث عن أداة"
+                type="search"
+                placeholder="ابحث عن أداة…"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+            <nav aria-label="مساحات المدار">
+              {query ? (
+                matches.length ? (
+                  matches.map(([id, name]) => (
+                    <a key={id} href={"#" + id} onClick={() => search("")}>
+                      {name}
                     </a>
-                    {s === space && (
-                      <div className="ws-sub">
-                        {s.tools.map(([id, name]) => (
-                          <a
-                            key={id}
-                            href={"#" + id}
-                            aria-current={id === tool ? "page" : undefined}
-                          >
-                            {name}
-                          </a>
-                        ))}
-                        {s.links.map(([url, name]) => (
-                          <a key={url} href={destination(url, hadith)}>
-                            {name} ↗
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </nav>
-        </aside>
-        <div className="ws-body">
-          <nav className="ws-mobile" aria-label="اختيار مساحة العمل">
-            <select
-              aria-label="مساحة العمل"
-              value={space.id}
-              onChange={(e) =>
-                jumpTo(spaces.find((s) => s.id === e.target.value)!.tools[0][0])
-              }
-            >
-              {spaces.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="الأداة"
-              value={tool}
-              onChange={(e) => jumpTo(e.target.value)}
-            >
-              {space.tools.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </nav>
-          <div id="ws-view" tabIndex={-1}>
-            <div className="ws-context">
-              <a href={"/hadith/" + hadith}>الحديث</a> /{" "}
-              <a href="#overview">{title}</a> / <span>{space.label}</span>
-            </div>
-            <div className="ws-heading">
-              <h1>{tool === "overview" ? title : label}</h1>
-              {tool !== "ilal-notes" && <a href="#ilal-notes">دفتر الباحث</a>}
-            </div>
-            <div className="ws-extras">
-              {space.links.map(([url, name]) => (
-                <a key={url} href={destination(url, hadith)}>
-                  {name} ↗
-                </a>
-              ))}
-            </div>
-            {notice && <p role="status">{notice}</p>}
-            {children}
-            <Pane tools="overview">
-              <h2 className="ws-title">أدوات الدراسة</h2>
-              <div className="ws-launch">
-                {spaces.map((s, i) => {
+                  ))
+                ) : (
+                  <p>لا توجد أداة مطابقة</p>
+                )
+              ) : (
+                spaces.map((s, i) => {
                   const Icon = icons[i];
                   return (
-                    <a
-                      className="card"
-                      key={s.id}
-                      href={"#" + s.tools[i ? 0 : 1][0]}
-                    >
-                      <Icon size={20} />
-                      <b>{i ? s.label : "لوحة التحقيق"}</b>
-                      <small>
-                        {i
-                          ? s.hint
-                          : "تابع المسائل المفتوحة وأولويات المراجعة."}
-                      </small>
-                    </a>
+                    <div key={s.id}>
+                      <a
+                        className="ws-group"
+                        href={"#" + s.tools[0][0]}
+                        aria-current={s === space ? "true" : undefined}
+                      >
+                        <Icon size={18} />
+                        {s.label}
+                      </a>
+                      {s === space && (
+                        <div className="ws-sub">
+                          {s.tools.map(([id, name]) => (
+                            <a
+                              key={id}
+                              href={"#" + id}
+                              aria-current={id === tool ? "page" : undefined}
+                            >
+                              {name}
+                            </a>
+                          ))}
+                          {s.links.map(([url, name]) => (
+                            <a
+                              key={url}
+                              href={destination(url, hadith, reference?.id)}
+                            >
+                              {name}
+                              {url === "report" && reference && (
+                                <>
+                                  {" "}
+                                  · <bdi>{reference.code}</bdi>
+                                </>
+                              )}{" "}
+                              ↗
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   );
-                })}
+                })
+              )}
+            </nav>
+          </aside>
+          <div className="ws-body">
+            <nav className="ws-mobile" aria-label="اختيار مساحة العمل">
+              <select
+                aria-label="مساحة العمل"
+                value={space.id}
+                onChange={(e) =>
+                  jumpTo(
+                    spaces.find((s) => s.id === e.target.value)!.tools[0][0],
+                  )
+                }
+              >
+                {spaces.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="الأداة"
+                value={tool}
+                onChange={(e) => jumpTo(e.target.value)}
+              >
+                {space.tools.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </nav>
+            <div id="ws-view" tabIndex={-1}>
+              <div className="ws-context">
+                <a href={"/hadith/" + hadith}>الحديث</a> /{" "}
+                <a href="#overview">{title}</a> / <span>{space.label}</span>
               </div>
-            </Pane>
+              <div className="ws-heading">
+                <h1>{tool === "overview" ? title : label}</h1>
+                {tool !== "ilal-notes" && <a href="#ilal-notes">دفتر الباحث</a>}
+              </div>
+              <div className="ws-extras">
+                {space.links.map(([url, name]) => (
+                  <a key={url} href={destination(url, hadith, reference?.id)}>
+                    {name}
+                    {url === "report" && reference && (
+                      <>
+                        {" "}
+                        · <bdi>{reference.code}</bdi>
+                      </>
+                    )}{" "}
+                    ↗
+                  </a>
+                ))}
+              </div>
+              {notice && <p role="status">{notice}</p>}
+              {children}
+              <Pane tools="overview">
+                <h2 className="ws-title">أدوات الدراسة</h2>
+                <div className="ws-launch">
+                  {spaces.map((s, i) => {
+                    const Icon = icons[i];
+                    return (
+                      <a
+                        className="card"
+                        key={s.id}
+                        href={"#" + s.tools[i ? 0 : 1][0]}
+                      >
+                        <Icon size={20} />
+                        <b>{i ? s.label : "لوحة التحقيق"}</b>
+                        <small>
+                          {i
+                            ? s.hint
+                            : "تابع المسائل المفتوحة وأولويات المراجعة."}
+                        </small>
+                      </a>
+                    );
+                  })}
+                </div>
+              </Pane>
+            </div>
           </div>
         </div>
-      </div>
+      </ReportContext.Provider>
     </Active.Provider>
   );
 }

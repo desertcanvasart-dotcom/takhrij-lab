@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { BookOpenCheck } from "lucide-react";
-import { topics, type Result, type Topic } from "@/lib/assistant";
+import { plan, topics, type Result, type Topic } from "@/lib/assistant";
 import type { useBook } from "./Panels";
 import "./ilal.css";
 type Props = {
@@ -20,6 +20,15 @@ export default function Assistant({ book, hadith, label }: Props) {
   const [item, show] = useState<Exchange>();
   const [history, remember] = useState<Exchange[]>([]);
   const result = item?.result;
+  const requested =
+    item && result?.topic === "support" ? plan(item.question).codes : [];
+  const candidates = study?.routes.filter(
+    (r) =>
+      requested.includes(r.code.toLowerCase()) &&
+      !r.excluded &&
+      r.chain.length >= 2 &&
+      (r.matns?.length || r.wording.trim()),
+  );
   const code = study?.routes.find((r) =>
     r.matns?.some((t) => t.text && !t.omitted),
   )?.code;
@@ -187,6 +196,34 @@ export default function Assistant({ book, hadith, label }: Props) {
               <p key={l}>{l}</p>
             ))}
           </aside>
+          {result.topic === "support" && !result.matched && (
+            <aside>
+              <p>
+                غياب النتائج المطابقة لا ينفي وجود طرق تحتاج إلى تحرير. افحص
+                المرشحات في أداة المتابعات والشواهد.
+              </p>
+              {candidates?.length
+                ? candidates.map((r) => (
+                    <a
+                      className="link"
+                      key={r.id}
+                      href="#support"
+                      onClick={() =>
+                        window.dispatchEvent(
+                          new CustomEvent("support:select", { detail: r.id }),
+                        )
+                      }
+                    >
+                      فحص الطريق <bdi>{r.code}</bdi> في المتابعات والشواهد{" "}
+                    </a>
+                  ))
+                : study && (
+                    <a className="link" href="#support">
+                      فتح المتابعات والشواهد
+                    </a>
+                  )}
+            </aside>
+          )}
           {!!result.sources.length && (
             <>
               <h3>النصوص والإحالات</h3>

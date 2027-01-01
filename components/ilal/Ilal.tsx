@@ -99,6 +99,9 @@ export default function Ilal({ study: base, context }: Pick) {
     rs.find((r) => r.id === right && r !== a) ??
     f?.groups.find((g) => !g.routes.includes(a))?.routes[0] ??
     rs.find((r) => r !== a);
+  useEffect(()=>{
+    if(left && a && a.id===left) window.dispatchEvent(new CustomEvent("study:reference",{detail:{id:a.id,code:a.code}}))
+  },[left,a?.id,a?.code]);
   const label = (r: Route) =>
     f?.groups.find((g) => g.routes.includes(r))?.label ??
     (f ? "غير مفحوص في هذا الموضع" : r.status);
@@ -137,6 +140,7 @@ export default function Ilal({ study: base, context }: Pick) {
           <a className="link" href={"#" + r.code}>
             الأصل
           </a>
+          {study.hadith && <a className="link" href={`/hadith/${study.hadith}/report?route=${r.id}`}>تقرير بمرجع <bdi>{r.code}</bdi></a>}
         </div>
         <h3>{label(r)}</h3>
         {r.chain.some((p) => p.grade) && (
