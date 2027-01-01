@@ -16,7 +16,11 @@ export const metadata: Metadata = { title: "مختبر التخريج" };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl" data-mode="simple" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: modeScript }} /></head>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: modeScript }} />
+        <link rel="preload" href="/fonts/ThmanyahSerifDisplay-Regular.woff2" as="font" type="font/woff2" crossOrigin="" />
+        <link rel="preload" href="/fonts/ThmanyahSerifDisplay-Bold.woff2" as="font" type="font/woff2" crossOrigin="" />
+      </head>
       <body>
         <a href="#content" className="ws-skip">انتقل إلى المحتوى</a>
         <header className="border-b border-[var(--line)] bg-white">

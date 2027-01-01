@@ -41,7 +41,7 @@ class IsnadIndex {
   }
 }
 const gi = globalThis as unknown as { isnadIdx?: Promise<IsnadIndex> };
-function isnadIndex() {
+export function isnadIndex() {
   if (!gi.isnadIdx) gi.isnadIdx = sql`select id, coalesce(isnad, '') as i from takhrij.corpus_segments`
     .then((r) => new IsnadIndex(r as unknown as { id: number; i: string }[]))
     .catch((e) => { gi.isnadIdx = undefined; throw e; });
