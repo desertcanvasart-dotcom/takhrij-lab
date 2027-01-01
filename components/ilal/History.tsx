@@ -182,7 +182,7 @@ function Timeline({
                   className="link"
                   href={
                     thread.startsWith("review:")
-                      ? "#investigation"
+                      ? first?.entry.title.startsWith("تدقيق · ") ? "#audit" : "#investigation"
                       : "#investigate-pair"
                   }
                 >

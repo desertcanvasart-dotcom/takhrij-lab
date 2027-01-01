@@ -109,7 +109,7 @@ export async function getMadar(cid: number) {
     from pair_facts p join narrators s on s.id = p.student_id join narrators t on t.id = p.teacher_id
     where p.student_id = any(${narratorIds}) and p.teacher_id = any(${narratorIds})`;
   const identifications = await sql`
-    select i.id,i.candidate_id,l.route_id, r.slug as route, l.mention_text, n.display_name as candidate, i.evidence_kind, i.evidence, i.strength, i.status
+    select i.id,i.route_link_id,i.candidate_id,l.route_id, r.slug as route, l.mention_text, n.display_name as candidate, i.evidence_kind, i.evidence, i.strength, i.status
     from identifications i join route_links l on l.id = i.route_link_id join routes r on r.id = l.route_id
     left join narrators n on n.id = i.candidate_id where r.cluster_id = any(${ids}) order by i.id`;
   // Include historical records for the current study and its route subtree only.

@@ -28,7 +28,7 @@ export type Route = {
   naming: string;
 };
 export type Reading = { route: string; presence: string; value: string };
-export type Point = { title: string; place: string; readings: Reading[] };
+export type Point = { id?: number; title: string; place: string; readings: Reading[] };
 export type Evidence = {
   key?: string;
   label: string;
@@ -48,6 +48,7 @@ export type Judgment = {
   subject: number;
   author: string;
   at: string;
+  preference?: string;
   outcome: string;
   body: string;
   reason: string;
@@ -182,6 +183,7 @@ export function adapt(
     };
   });
   const points = d.variants.map((v) => ({
+    id: Number(v.id),
     title: str(v.description),
     place: str(v.place),
     readings: (Array.isArray(v.readings) ? v.readings : []).map((x: Row) => ({
@@ -234,6 +236,7 @@ export function adapt(
         j.created_at instanceof Date
           ? j.created_at.toISOString()
           : str(j.created_at),
+      preference: str(j.rajih),
       outcome: [j.status, j.rajih, j.degree]
         .map(str)
         .filter(Boolean)
