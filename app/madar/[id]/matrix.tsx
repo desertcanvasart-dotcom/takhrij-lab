@@ -1,11 +1,12 @@
 "use client";
+import {onNarrator, onRestore, rememberStudy} from "@/lib/studySession";
 import WideView from "./WideView";
 // مصفوفة الأسانيد: كل طريق صف، والرواة مصفوفون في أعمدة من الصحابي نزولًا، يلتقون عند عمود المدار.
 // ما خالف أكثر الطرق في عموده يُلوَّن، والمكرر من الصف السابق يُخفَّف.
 import { useEffect, useMemo, useState } from "react";
 
 export type Cell = { nid: number; name: string; phrase: string | null; rid: number | null; gc: string } | null;
-export type MRow = { slug: string; status: string | null; usable: string | null; source: string; cells: Cell[] };
+export type MRow = { id:number; slug: string; status: string | null; usable: string | null; source: string; cells: Cell[] };
 
 export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] }) {
   const [selected,select]=useState<number|null>(null);
@@ -15,6 +16,16 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
   const [phr, setPhr] = useState(false);
 
   const [only, setOnly] = useState<Set<string> | null>(null);
+  const [loaded,ready]=useState(false);
+  useEffect(()=>onNarrator(id=>{select(id);if(id!==null)setOnlyDiff(false)}),[]);
+  useEffect(()=>onRestore(s=>{
+    select(s.narrator);
+    pick(s.picks.flatMap(id=>rows.filter(r=>r.id===id).map(r=>r.slug)));
+    ready(true);
+  }),[rows]);
+  useEffect(()=>{
+    if(loaded)rememberStudy({picks:picked.flatMap(code=>rows.filter(r=>r.slug===code).map(r=>r.id))});
+  },[loaded,picked,rows]);
   useEffect(() => {
     const f = (e: Event) => {
       const visible = new Set((e as CustomEvent<string[]>).detail);
@@ -66,9 +77,9 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
   );
   return (
     <div className="card !p-0">
-      <WideView people={people} selected={active} onSelect={id=>{select(id); if(id!==null)setOnlyDiff(false)}} actions={<>
+      <WideView people={people} selected={active} onSelect={id=>{select(id); rememberStudy({narrator:id}); if(id!==null)setOnlyDiff(false)}} actions={<>
       <div className="flex flex-wrap gap-2 items-center px-4 py-2 border-b border-[var(--line)] text-sm">
-        {btn(onlyDiff, "مواضع الاختلاف فقط", () => {select(null);setOnlyDiff(!onlyDiff)})}
+        {btn(onlyDiff, "مواضع الاختلاف فقط", () => {select(null);rememberStudy({narrator:null});setOnlyDiff(!onlyDiff)})}
         {btn(hideRep, "خفّف المكرر", () => setHideRep(!hideRep))}
         <button className="chip chip-accent disabled:opacity-50" disabled={picked.length !== 2}
           onClick={() => window.dispatchEvent(new CustomEvent("ilal:compare", { detail: picked }))}>

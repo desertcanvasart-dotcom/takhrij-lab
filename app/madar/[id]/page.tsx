@@ -128,7 +128,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
     for (let i = 1; i < kk; i++) cells[i] = withPh(chain[i]);
     if (chain[kk] && kk > 0) cells[1 + between] = withPh(chain[kk]);
     for (let j = kk + 1; j < chain.length; j++) cells[1 + between + (j - kk)] = withPh(chain[j]);
-    return { slug: r.slug as string, status: r.status as string | null, usable: (r.usable as string | null) ?? null, cells,
+    return { id:Number(r.id), slug: r.slug as string, status: r.status as string | null, usable: (r.usable as string | null) ?? null, cells,
       source: fs ? [String(fs.author ?? fs.work ?? "").split("،")[0], fs.hadith_no].filter(Boolean).join(" ") : "—" };
   });
   // بيانات التصفية
@@ -149,7 +149,8 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
   const withText = fRoutes.filter(r=>r.hasText).length;
 
   return (
-    <Studio key={cluster.id} madar={cluster.id} hadith={cluster.hadith_id} title={madar ? "المدار · "+madar.name : cluster.label}>
+    <Studio scope={{hadith:cluster.hadith_id,madar:cluster.id,hadithTitle:cluster.hadith_title,people:fNarrators,
+      routes:routes.map(r=>({id:Number(r.id),code:String(r.slug),excluded:r.usable==="لا يُستشهد به"}))}} key={cluster.id} madar={cluster.id} hadith={cluster.hadith_id} title={madar ? "المدار · "+madar.name : cluster.label}>
       <Pane tools="overview">
       <div id="overview" className="ws-overview">
       <Link href={`/hadith/${cluster.hadith_id}`} className="link">{cluster.hadith_title}</Link>
@@ -286,7 +287,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       <Section id="critics" icon={Quote} tone="rose" title="أقوال الأئمة" count={critics.length} />
       <div className="grid gap-3">
         {critics.map((c) => (
-          <div key={c.id} className="card card-stripe" style={{ ["--stripe" as string]: "var(--rose)" }}>
+          <div id={"critic-"+c.id} tabIndex={-1} key={c.id} className="card card-stripe" style={{ ["--stripe" as string]: "var(--rose)" }}>
             <div className="flex gap-2 items-baseline flex-wrap">
               <span className="font-semibold text-[var(--rose)]">{c.critic}</span>
               {c.target_label && <span className="chip">على {c.target_label}</span>}

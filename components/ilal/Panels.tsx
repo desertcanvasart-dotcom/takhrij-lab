@@ -266,7 +266,7 @@ export function Notebook({ book, study, pair }: Props) {
         </label>
       </div>
       {active.map((entry, i) => (
-        <article key={i}>
+        <article id={"note-"+i} tabIndex={-1} key={i}>
           <b>
             {entry.title} [{refs.indexOf(entry.source) + 1}]
           </b>

@@ -1,3 +1,5 @@
+import UniversalSearch from "./UniversalSearch";
+import "./research52.css";
 import "./globals.css";
 import "./workspaces.css";
 import {Suspense} from "react";
@@ -23,7 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <span className="block text-xs text-[var(--muted)]">جمع الطرق ودراسة الأسانيد — الأداة تعرض والحكم للباحث</span>
               </span>
             </Link>
-            <div className="ws-utils ms-auto"><Link href="/search">بحث</Link><Link href="/library">المكتبة</Link><Link href="/patterns">الأنماط</Link></div><span className="chip chip-warn">نسخة تجريبية</span>
+            <UniversalSearch/><div className="ws-utils ms-auto"><Link href="/search">بحث</Link><Link href="/library">المكتبة</Link><Link href="/patterns">الأنماط</Link></div><span className="chip chip-warn">نسخة تجريبية</span>
           </div>
         </header>
         <Suspense fallback={null}><Nav /></Suspense>

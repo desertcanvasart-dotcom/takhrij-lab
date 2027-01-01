@@ -120,6 +120,10 @@ export function destination(link: string, hadith?: number, route?: number) {
 }
 export function resolveTool(anchor: string, route = false) {
   if (route) return "routes";
+  if (/^person-\d+$/.test(anchor)) return "tree";
+  if (/^critic-\d+$/.test(anchor)) return "critics";
+  if (/^decision-\d+$/.test(anchor)) return "decisions";
+  if (/^note-\d+$/.test(anchor)) return "ilal-notes";
   const preset = presetFor(anchor);
   if (preset) return preset.tool;
   if (anchor === "balance") return "investigate-pair";

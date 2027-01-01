@@ -1,4 +1,5 @@
 "use client";
+import {onNarrator, onRestore, rememberStudy} from "@/lib/studySession";
 import {toggleBranch} from "@/lib/viewer";
 import WideView from "./WideView";
 // شجرة الطرق: الأسانيد مدموجة من الصحابي (يمينًا) إلى المصنفين (يسارًا)، تلتقي عند المدار.
@@ -39,7 +40,9 @@ export default function RouteTree({ routes, links, sources, madarId, briefs }: {
   const [chosen, choose] = useState<string | null>(null);
   const [sel, selectNarrator] = useState<number | null>(null);
   const [trace, setTrace] = useState<{ids:number[];phrase:string;view:string}|null>(null);
-  function setSel(id:number|null){setTrace(null);selectNarrator(id)}
+  function setSel(id:number|null){setTrace(null);selectNarrator(id);rememberStudy({narrator:id})}
+  useEffect(()=>onNarrator(id=>{selectNarrator(id);setTrace(null);if(id!==null){fold(new Set());setHideWeak(false)}}),[]);
+  useEffect(()=>onRestore(s=>{selectNarrator(s.narrator);fold(new Set());setTrace(null);choose(null);setHideWeak(false)}),[])
   useEffect(()=>{
     const receive=(e:Event)=>{
       fold(new Set());selectNarrator(null);setHideWeak(false);setTrace((e as CustomEvent).detail)
