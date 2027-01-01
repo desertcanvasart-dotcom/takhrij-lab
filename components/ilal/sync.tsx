@@ -367,3 +367,27 @@ export function SyncControls({
     </div>
   );
 }
+
+// Report previews are read-only. Merge unsent local changes without writing a book.
+export async function reportEntries(id: number) {
+  const key = prefix + id;
+  const local = load(key);
+  const code = localStorage.getItem(device);
+  if (!code) return { entries: local.entries, offline: false };
+  try {
+    const remote = await request(code, id);
+    if (localStorage.getItem(device) !== code) throw Error();
+    const latest = load(key);
+    const rows = readBook(
+      JSON.stringify({ key, entries: remote.entries }),
+      key,
+    );
+    return {
+      entries: mergeNotes(latest.base, latest.entries, rows),
+      offline: false,
+    };
+  } catch {
+    if (localStorage.getItem(device) !== code) throw Error();
+    return { entries: local.entries, offline: true };
+  }
+}

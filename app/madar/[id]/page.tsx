@@ -151,6 +151,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
     <div>
       <div className="text-sm text-[var(--muted)] flex flex-wrap items-center gap-1">
         <Link href={`/hadith/${cluster.hadith_id}`} className="inline-flex items-center gap-1"><ArrowRight size={14} />{cluster.hadith_title}</Link>
+        <Link className="link ms-auto" href={`/hadith/${cluster.hadith_id}/report`}><BookMarked className="inline" size={15}/> التقرير العلمي للحديث</Link>
         {parent && <><span>/</span><Link href={`/madar/${parent.id}`} className="hover:text-[var(--accent)]">{parent.label}</Link></>}
       </div>
       <h1 className="text-2xl font-bold mt-1">{madar ? `المدار: ${madar.name}` : cluster.label}</h1>
