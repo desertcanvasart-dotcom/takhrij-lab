@@ -19,6 +19,8 @@ import {
 } from "./spaces";
 import { norm } from "@/lib/arabic";
 const Active = createContext<string | null>(null);
+/** الأداة المفتوحة الآن في صفحة المدار */
+export const useActiveTool = () => useContext(Active);
 type Reference = { id: number; code: string };
 const ReportContext = createContext<Reference | null>(null);
 export function ReportLink({ hadith }: { hadith: number }) {

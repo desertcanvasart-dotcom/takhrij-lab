@@ -1,15 +1,12 @@
-import { researchData } from "@/components/ilal/research";
-import Ilal from "@/components/ilal/Ilal";
-import { adapt as adaptIlal } from "@/components/ilal/engine";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { computeMadar, getMadar, getPolicies, type Link as L } from "@/lib/queries";
+import { computeMadar, getMadar, type Link as L } from "@/lib/queries";
 import { Users, Quote, Scale, GitCompare, Route as RouteIcon, Link2, AlertTriangle, Gavel, ArrowRight,
   FileCheck2, FileX2, BookMarked, ChevronDown, ScrollText } from "lucide-react";
 import { Section, Stat, statusChip } from "../../ui";
 import RouteTree from "./tree";
-import Compare from "./compare";
-import {readings} from "@/lib/diff";
+import { ExtrasProvider, LazyIlal, LazyCompare } from "./lazy";
+import SourceText from "./source-text";
 import { SubMadars, NarratorAlerts, chainsOf } from "./analysis";
 import Usability from "./Usability";
 import { setLeadMatn } from "./actions";
@@ -17,6 +14,7 @@ import Studio,{Pane,ReportLink} from "../../Studio";
 import Matrix, { type MRow, type Cell } from "./matrix";
 import Filters, { type FRoute } from "./filters";
 import { sighaOf } from "@/lib/sigha";
+import { orderRoutes } from "@/lib/madarOrder";
 import { Table2 } from "lucide-react";
 import { Layers, ShieldAlert, Ban } from "lucide-react";
 import { Network } from "lucide-react";
@@ -60,18 +58,11 @@ const presenceChip: Record<string, string> = {
 
 export default async function MadarPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [d, policies] = await Promise.all([getMadar(Number(id)), getPolicies()]);
+  const d = await getMadar(Number(id));
   if (!d) notFound();
   const { cluster, parent, children, links, sources, variants, critics, qarain, issues, pairs, identifications, judgment, ikhtilatStudents } = d;
   // ترتيب الطرق بمصادرها: الصحيحان أولًا، ثم بوفاة المصنف، ومن روى من طريق مصنف قبله يأتي بعده مباشرة
-  const firstSrc = new Map<number, (typeof d.sources)[number]>();
-  for (const s of d.sources) if (!s.superseded && !firstSrc.has(s.route_id)) firstSrc.set(s.route_id, s);
-  const key = (id: number) => { const s = firstSrc.get(id); return s ? [s.sort_group ?? 2, s.via_death ?? s.author_death ?? 9999, s.author_death ?? 9999] : [3, 9999, 9999]; };
-  const routes = [...d.routes].sort((a, b) => {
-    const ka = key(a.id), kb = key(b.id);
-    for (let i = 0; i < 3; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
-    return String(a.slug).localeCompare(String(b.slug));
-  });
+  const routes = orderRoutes(d.routes, d.sources);
   const routeIds = routes.map((r) => r.id as number);
   const computed = computeMadar(links, routeIds);
   const byRoute = computed.byRoute;
@@ -97,7 +88,6 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
   const srcByRoute = new Map<number, (typeof sources)[number][]>();
   for (const s of sources) srcByRoute.set(s.route_id, [...(srcByRoute.get(s.route_id) || []), s]);
   // نصوص المصادر للمقارنة
-  const witnesses = readings(routes as unknown as Parameters<typeof readings>[0],sources as unknown as Parameters<typeof readings>[1]);
   // الأوجه: الطرق مجموعة بالرفع والوقف، ومواضع الاختلاف صفوفًا
   const statusOf = new Map(routes.map((r) => [r.slug as string, (r.status as string | null) ?? "غير محدد"]));
   const wujuh = [...new Set(routes.map((r) => (r.status as string | null) ?? "غير محدد"))];
@@ -212,6 +202,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
   return (
     <Studio scope={{hadith:cluster.hadith_id,madar:cluster.id,hadithTitle:cluster.hadith_title,people:fNarrators,
       routes:routes.map(r=>({id:Number(r.id),code:String(r.slug),excluded:r.usable==="لا يُستشهد به"}))}} key={cluster.id} madar={cluster.id} hadith={cluster.hadith_id} title={madar ? "المدار · "+madar.name : cluster.label}>
+    <ExtrasProvider madar={cluster.id}>
       <Pane tools="overview">
       <div id="overview" className="ov">
         <p className="ov-stats">
@@ -289,14 +280,14 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       </Pane>
       <Pane tools="tree">
       <Section id="tree" icon={Network} title="شجرة الطرق" count={routes.length} />
-      <RouteTree key={"RouteTree-" + cluster.id} routes={routes as unknown as { id: number; slug: string; status: string | null; usable: string | null }[]} links={links}
-        sources={sources as unknown as { route_id: number; author: string | null; work: string | null; hadith_no: string | null; cited_as: string | null; superseded?: boolean }[]}
+      <RouteTree key={"RouteTree-" + cluster.id} routes={routes as unknown as { id: number; slug: string; status: string | null; usable: string | null }[]} links={links.filter((l) => l.location_id === null).map((l) => ({ route_id: l.route_id, location_id: null, position: l.position, narrator_id: l.narrator_id, display_name: l.display_name, slug: "", mention_text: null, phrase_from_above: null }))}
+        sources={sources.map((x) => ({ route_id: x.route_id as number, author: x.author as string | null, work: x.work as string | null, hadith_no: x.hadith_no as string | null, cited_as: x.cited_as as string | null, superseded: !!x.superseded }))}
         madarId={madar?.id ?? null} briefs={briefs} />
 
       </Pane>
       <Pane tools="matn">
       <Section id="matn" icon={BookMarked} title="تحليل المتون والمقارنة اللفظية" />
-      <Compare key={"Compare-" + cluster.id} ws={witnesses} links={links.map(({route_id,location_id,narrator_id,display_name,position})=>({route_id,location_id,narrator_id,display_name,position}))} />
+      <LazyCompare />
       </Pane>
       <Pane tools="compare">
       <Section id="compare" icon={GitCompare} tone="info" title="قارن الروايات">
@@ -419,7 +410,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
 
       </Pane>
       <Pane tools="investigation assistant audit simulation impact solitary support atlas investigate-pair connections opinions policy methods decisions ilal-notes">
-      <Ilal key={"Ilal-" + cluster.id} study={adaptIlal(d, briefs)} context={researchData(d.profiles, policies, pairs, ikhtilatStudents)} />
+      <LazyIlal tools="investigation assistant audit simulation impact solitary support atlas investigate-pair connections opinions policy methods decisions ilal-notes" />
 
       </Pane>
       <Pane tools="variants">
@@ -503,10 +494,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
                       {s.khalid_ref && <div className="text-xs text-[var(--muted)]">يقابلها في إحالة الباحث: {s.khalid_ref}</div>}
                       {own.length > 0 && <div className="mt-1"><Chain links={own} briefs={briefs} /></div>}
                       {w && (
-                        <details className="mt-1">
-                          <summary className="text-xs link cursor-pointer inline-flex items-center gap-1"><ScrollText size={13} />النص كما في المصدر</summary>
-                          <p className="nass whitespace-pre-wrap mt-1">{w.raw}</p>
-                        </details>
+                        <SourceText location={s.location_id as number} />
                       )}
                       {w?.matn && (
                         <form action={setLeadMatn} className="mt-1">
@@ -554,6 +542,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         </tbody>
       </table>
       </Pane>
+    </ExtrasProvider>
     </Studio>
   );
 }
