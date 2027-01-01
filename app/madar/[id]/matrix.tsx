@@ -8,6 +8,7 @@ export type Cell = { nid: number; name: string; phrase: string | null; rid: numb
 export type MRow = { slug: string; status: string | null; usable: string | null; source: string; cells: Cell[] };
 
 export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] }) {
+  const [selected,select]=useState<number|null>(null);
   const [picked, pick] = useState<string[]>([]);
   const [onlyDiff, setOnlyDiff] = useState(false);
   const [hideRep, setHideRep] = useState(true);
@@ -36,6 +37,19 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
     });
   }, [rows, only, cols.length]);
 
+  const people=useMemo(()=>{
+    const names=new Map<number,{id:number;name:string;count:number}>();
+    for(const row of shown){
+      const seen=new Set<number>();
+      for(const cell of row.cells)if(cell&&!seen.has(cell.nid)){
+        seen.add(cell.nid);
+        const person=names.get(cell.nid)??{id:cell.nid,name:cell.name,count:0};
+        person.count++; names.set(cell.nid,person);
+      }
+    }
+    return [...names.values()].sort((a,b)=>b.count-a.count);
+  },[shown]);
+  const active=people.some(p=>p.id===selected)?selected:null;
   // الأكثر في كل عمود
   const major = cols.map((_, i) => {
     const c = new Map<number, number>();
@@ -52,8 +66,9 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
   );
   return (
     <div className="card !p-0">
+      <WideView people={people} selected={active} onSelect={id=>{select(id); if(id!==null)setOnlyDiff(false)}} actions={<>
       <div className="flex flex-wrap gap-2 items-center px-4 py-2 border-b border-[var(--line)] text-sm">
-        {btn(onlyDiff, "مواضع الاختلاف فقط", () => setOnlyDiff(!onlyDiff))}
+        {btn(onlyDiff, "مواضع الاختلاف فقط", () => {select(null);setOnlyDiff(!onlyDiff)})}
         {btn(hideRep, "خفّف المكرر", () => setHideRep(!hideRep))}
         <button className="chip chip-accent disabled:opacity-50" disabled={picked.length !== 2}
           onClick={() => window.dispatchEvent(new CustomEvent("ilal:compare", { detail: picked }))}>
@@ -64,7 +79,7 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
         <span className="ms-auto text-xs text-[var(--muted)]">{shown.length} طريقًا · <span className="inline-block w-3 h-3 align-middle rounded" style={{ background: "#fdecea" }} /> يخالف أكثر الطرق في عموده (حيث للعمود أكثرية)</span>
       </div>
       {onlyDiff && shown.length>0 && !visible.some(Boolean) && <p role="status">لا اختلاف بين أسماء الرواة في الأعمدة المشتركة للطرق المعروضة.</p>}
-      <WideView>
+      </>}>
         <table className="mx">
           <thead><tr>
             <th>الطريق</th>
@@ -77,7 +92,7 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
               let same = !!prev;
               const newGroup = !prev || prev.cells[1]?.nid !== r.cells[1]?.nid || prev.cells[2]?.nid !== r.cells[2]?.nid;
               return (
-                <tr key={r.slug} className={newGroup && ri > 0 ? "grp" : ""} style={r.usable === "لا يُستشهد به" ? { opacity: .5 } : undefined}>
+                <tr data-picked={picked.includes(r.slug)} data-path={active!==null&&r.cells.some(c=>c?.nid===active)} key={r.slug} className={newGroup && ri > 0 ? "grp" : ""} style={r.usable === "لا يُستشهد به" ? { opacity: .5 } : undefined}>
                   <td><input type="checkbox" className="me-1" aria-label={`تحديد ${r.slug} للتحقيق`}
                     disabled={r.usable === "لا يُستشهد به" || (picked.length === 2 && !picked.includes(r.slug))}
                     checked={picked.includes(r.slug)} onChange={e => pick(e.target.checked ? [...picked,r.slug] : picked.filter(s => s !== r.slug))} />
@@ -88,7 +103,7 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
                     if (!visible[i]) return null;
                     const odd = !!c && !major[i].uniform && major[i].clear && c.nid !== major[i].nid;
                     return (
-                      <td key={i} className={`${odd ? "odd" : ""} ${hideRep && same ? "rep" : ""}`}>
+                      <td data-person={c?.nid} data-match={active!==null&&c?.nid===active} key={i} className={`${odd ? "odd" : ""} ${hideRep && same ? "rep" : ""}`}>
                         {c ? <>
                           {c.rid ? <a href={`/rawi/${c.rid}`} data-rawi={c.rid} className={`rawi g-${c.gc}`}>{c.name}</a> : <span className={`rawi g-${c.gc}`}>{c.name}</span>}
                           {phr && c.phrase && <span className="ph">{c.phrase}</span>}

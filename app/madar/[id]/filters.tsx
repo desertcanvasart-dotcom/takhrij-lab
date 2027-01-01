@@ -68,10 +68,16 @@ export default function Filters({
       if (status) setSt([status]);
       setText(text);
     }
+    function focusNarrator(event: Event) {
+      reset();
+      setNar((event as CustomEvent<number>).detail);
+    }
+    window.addEventListener("matrix:narrator", focusNarrator);
     window.addEventListener("routes:preset", preset);
     window.addEventListener("routes:reset", reset);
     return () => {
       window.removeEventListener("routes:reset", reset);
+      window.removeEventListener("matrix:narrator", focusNarrator);
       window.removeEventListener("routes:preset", preset);
     };
   }, [reset]);
