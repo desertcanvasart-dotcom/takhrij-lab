@@ -1,4 +1,6 @@
 import "./globals.css";
+import "./workspaces.css";
+import {Suspense} from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { BookOpenText } from "lucide-react";
@@ -11,6 +13,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ar" dir="rtl">
       <body>
+        <a href="#content" className="ws-skip">انتقل إلى المحتوى</a>
         <header className="border-b border-[var(--line)] bg-white">
           <div className="mx-auto max-w-6xl px-5 pt-4 pb-3 flex items-center gap-3">
             <Link href="/" className="flex items-center gap-3">
@@ -20,15 +23,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <span className="block text-xs text-[var(--muted)]">جمع الطرق ودراسة الأسانيد — الأداة تعرض والحكم للباحث</span>
               </span>
             </Link>
-            <span className="ms-auto chip chip-warn">نسخة تجريبية</span>
+            <div className="ws-utils ms-auto"><Link href="/search">بحث</Link><Link href="/library">المكتبة</Link><Link href="/patterns">الأنماط</Link></div><span className="chip chip-warn">نسخة تجريبية</span>
           </div>
         </header>
-        <nav className="border-b border-[var(--line)] bg-white/90 backdrop-blur sticky top-0 z-10">
-          <div className="mx-auto max-w-6xl px-5 py-1.5 flex gap-1 text-sm text-[var(--muted)] overflow-x-auto">
-            <Nav />
-          </div>
-        </nav>
-        <main className="mx-auto max-w-6xl px-5 py-7">{children}</main>
+        <Suspense fallback={null}><Nav /></Suspense>
+        <main id="content" className="ws-main mx-auto max-w-6xl px-5 py-7">{children}</main>
         <RawiPanel />
       </body>
     </html>

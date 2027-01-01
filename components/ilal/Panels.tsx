@@ -389,7 +389,7 @@ export function Connections({ study, context, book, pair }: Props) {
       ].join("\n")
     : "";
   return (
-    <details className="il-review">
+    <details id="connections" className="il-review">
       <summary>تحقيق الرواة والاتصال · {links.length} صلة</summary>
       <div className="il-row">
         <label>
@@ -579,7 +579,7 @@ export function Critics({ study, context, book, pair }: Props) {
     b = entries[j];
   const policy = context.policies.find((p) => p.key === "jarh_mujmal");
   return (
-    <details className="il-review">
+    <details id="opinions" className="il-review">
       <summary>الجرح والتعديل ومقارنة الأدلة · {entries.length}</summary>
       <small>
         تظهر أقوال الطرق المختارة والقرائن العامة للمدار. تحقّق من نطاق كل نقل.

@@ -15,6 +15,7 @@ import Support from "./Support";
 import StudyMethods from "./Methods";
 import Audit from "./Audit";
 import Simulator from "./Simulator";
+import {Pane,jumpTo} from "../../app/Studio";
 import Assistant from "./Assistant";
 import Impact from "./Impact";
 import History from "./History";
@@ -47,7 +48,7 @@ export default function Ilal({ study: base, context }: Pick) {
       const notebook = document.getElementById("ilal-notes");
       if (notebook instanceof HTMLDetailsElement) {
         notebook.open = true;
-        notebook.scrollIntoView({ block: "start" });
+        jumpTo("ilal-notes");
       }
     };
     window.addEventListener("matn:save", record);
@@ -76,9 +77,7 @@ export default function Ilal({ study: base, context }: Pick) {
       pick(-1);
       first(chosen[0].id);
       second(chosen[1].id);
-      document
-        .getElementById("investigate-pair")
-        ?.scrollIntoView({ block: "start" });
+      jumpTo("investigate-pair");
     };
     window.addEventListener("ilal:compare", compare);
     return () => window.removeEventListener("ilal:compare", compare);
@@ -192,10 +191,19 @@ export default function Ilal({ study: base, context }: Pick) {
   const pairKey = pair.map((r) => r.id).join("/") + "-" + study.evidence.length;
   return (
     <section className="ilal28" dir="rtl">
+      <Pane tools="assistant">
       <Assistant key={study.id} book={book} />
+      </Pane>
+      <Pane tools="audit">
       <Audit key={"audit-"+study.id} book={book} context={context} />
+      </Pane>
+      <Pane tools="simulation">
       <Simulator key={"sim-"+study.id} book={book} context={context} />
+      </Pane>
+      <Pane tools="impact">
       <Impact book={book} />
+      </Pane>
+      <Pane tools="investigation">
       <Dashboard
         context={context}
         study={study}
@@ -203,14 +211,20 @@ export default function Ilal({ study: base, context }: Pick) {
         compare={(i) => {
           filter(0);
           change(i);
-          document
-            .getElementById("investigate-pair")
-            ?.scrollIntoView({ block: "start" });
+          jumpTo("investigate-pair");
         }}
       />
+      </Pane>
+      <Pane tools="solitary">
       <Solitary book={book}/>
+      </Pane>
+      <Pane tools="support">
       <Support book={book} />
+      </Pane>
+      <Pane tools="atlas">
       <Atlas study={study} context={context} book={book} />
+      </Pane>
+      <Pane tools="investigate-pair">
       <div className="il-head" id="investigate-pair">
         <strong>وضع التحقيق</strong>
         {a && b && (
@@ -342,9 +356,15 @@ export default function Ilal({ study: base, context }: Pick) {
       ) : (
         <p>تحتاج المقارنة إلى طريقين في هذا النطاق.</p>
       )}
+      </Pane>
+      <Pane tools="connections">
       <Connections {...props} />
+      </Pane>
+      <Pane tools="opinions">
       <Critics key={pairKey} {...props} />
-      <details className="il-review">
+      </Pane>
+      <Pane tools="policy">
+      <details id="policy" className="il-review">
         <summary>منهج التحقيق · {context.policies.length} مسائل</summary>
         {context.policies.map((p) => (
           <article key={p.key}>
@@ -354,9 +374,16 @@ export default function Ilal({ study: base, context }: Pick) {
           </article>
         ))}
       </details>
+      </Pane>
+      <Pane tools="methods">
       <StudyMethods book={book}/>
+      </Pane>
+      <Pane tools="decisions">
       <History study={study} book={book} />
+      </Pane>
+      <Pane tools="ilal-notes">
       <Notebook {...props} />
+      </Pane>
       <small role="status">{book.message}</small>
     </section>
   );

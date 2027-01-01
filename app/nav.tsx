@@ -1,30 +1,47 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Network, BookOpenCheck, ListTree, BookOpen, Search, Library, SlidersHorizontal, UsersRound } from "lucide-react";
-
-const NAV = [
-  { href: "/", label: "الأحاديث", icon: ListTree, match: ["/", "/hadith", "/madar", "/narrator"] },
-  { href: "/search", label: "البحث عن الطرق", icon: Search, match: ["/search"] },
-  { href: "/assistant", label: "المساعد البحثي", icon: BookOpenCheck, match: ["/assistant"] },
-  { href: "/patterns", label: "الأنماط الحديثية", icon: Network, match: ["/patterns"] },
-  { href: "/library", label: "المكتبة", icon: Library, match: ["/library", "/corpus"] },
-  { href: "/rawi", label: "الرواة", icon: UsersRound, match: ["/rawi"] },
-  { href: "/critics", label: "مناهج النقاد", icon: BookOpen, match: ["/critics"] },
-  { href: "/settings", label: "المسائل الخلافية", icon: SlidersHorizontal, match: ["/settings"] },
-];
+import { usePathname, useSearchParams } from "next/navigation";
+import { icons } from "./spaceIcons";
+import { spaces } from "./spaces";
 
 export default function Nav() {
-  const path = usePathname() || "/";
+  const path = usePathname(),
+    params = useSearchParams();
+  if (path.startsWith("/madar/")) return null;
+  const home = path === "/" || /^\/hadith\/\d+$/.test(path);
+  const active = home
+    ? params.get("space") || "overview"
+    : path.endsWith("/report")
+      ? "book"
+      : path.endsWith("/audit") || path === "/settings"
+        ? "review"
+        : /^\/(rawi|narrator|critics)/.test(path)
+          ? "people"
+          : /^\/(patterns|assistant)/.test(path)
+            ? "help"
+            : path.startsWith("/search")
+              ? "chains"
+              : path.startsWith("/library") || path.startsWith("/corpus")
+                ? "texts"
+                : "overview";
+  const base = home ? path : path.match(/^\/hadith\/\d+/)?.[0] || "/";
   return (
-    <>
-      {NAV.map(({ href, label, icon: Icon, match }) => {
-        const active = match.some((m) => (m === "/" ? path === "/" : path.startsWith(m)));
-        return (
-          <Link key={href} href={href} aria-current={active ? "page" : undefined}
-            className={"nav-link whitespace-nowrap" + (active ? " nav-active" : "")}><Icon />{label}</Link>
-        );
-      })}
-    </>
+    <nav aria-label="مساحات البحث" className="ws-global">
+      <div>
+        {spaces.map((space, i) => {
+          const Icon = icons[i];
+          return (
+            <Link
+              key={space.id}
+              href={base + (i ? "?space=" + space.id : "")}
+              aria-current={space.id === active ? "page" : undefined}
+            >
+              <Icon size={17} />
+              {space.label}
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
