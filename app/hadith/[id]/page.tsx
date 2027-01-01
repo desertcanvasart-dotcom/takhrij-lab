@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getHadith } from "@/lib/queries";
 import Hub from "../../Hub";
+import { HadithSimple } from "../../simple-views";
 export const dynamic = "force-dynamic";
 export default async function HadithPage({
   params,
@@ -15,7 +16,14 @@ export default async function HadithPage({
   if (!data) notFound();
   const { hadith, madars } = data;
   const { space, tool } = await searchParams;
+  const items = madars.map((m) => ({
+    id: m.id as number, title: m.sahabi ? "حديث " + m.sahabi : String(m.label), intro: m.sahabi ? String(m.label) : undefined,
+    parent_id: (m.parent_id as number | null) ?? null, routes: m.routes as number, with_text: m.with_text as number, verdict: (m.verdict as string | null) ?? null,
+  }));
   return (
+    <>
+    <div className="ws-simple"><HadithSimple hadith={{ id: hadith.id, title: hadith.title }} madars={items} lead={hadith.lead ?? null} /></div>
+    <div className="ws-advanced">
     <Hub
       study={{ id: hadith.id, title: hadith.title }}
       area={space}
@@ -30,5 +38,7 @@ export default async function HadithPage({
         verdict: m.verdict,
       }))}
     />
+    </div>
+    </>
   );
 }

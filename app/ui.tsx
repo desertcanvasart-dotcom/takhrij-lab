@@ -36,12 +36,9 @@ export function Stat({ icon, tone, value, label }: { icon: LucideIcon; tone?: To
 
 export function PageTitle({ icon, tone, title, sub }: { icon: LucideIcon; tone?: Tone; title: React.ReactNode; sub?: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-3 mb-5">
-      <span className="mt-1"><IconBox icon={icon} tone={tone} /></span>
-      <div>
-        <h1 className="text-2xl font-bold">{title}</h1>
-        {sub && <div className="text-sm text-[var(--muted)] mt-1">{sub}</div>}
-      </div>
+    <div className="page-title" data-tone={tone ?? "accent"} data-icon={icon.displayName ?? ""}>
+      <h1>{title}</h1>
+      {sub && <div className="page-sub">{sub}</div>}
     </div>
   );
 }

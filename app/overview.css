@@ -63,3 +63,52 @@ html[data-mode="simple"] .ws-body { max-width: 980px; margin-inline: auto; }
   .site-sub, .beta-tag { display: none; }
   .mode-toggle button { padding: .3rem .7rem; }
 }
+
+/* ===== بسيط: الصفحة الرئيسة وصفحة الحديث ===== */
+html[data-mode="advanced"] .ws-simple { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.home { display: flex; flex-direction: column; gap: 32px; max-width: 980px; margin-inline: auto; }
+.home-hero { background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 2.6rem 2.6rem 2.2rem; }
+.home-hero h1 { margin: 0; font-size: 2.1rem; line-height: 1.4; font-weight: 700; }
+.home-hero > p { margin: .6rem 0 0; color: #4b5550; font-size: 1.05rem; line-height: 1.9; max-width: 40rem; }
+.home-search { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 1.4rem; }
+.home-search input { flex: 1 1 22rem; min-height: 52px; border: 1px solid var(--line); border-radius: 14px; padding: 0 1.1rem; font: inherit; font-size: 1.05rem; background: #fbfaf6; }
+.home-search input:focus { outline: 2px solid var(--accent); outline-offset: 1px; background: #fff; }
+.home-search button { min-height: 52px; padding: 0 1.6rem; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; }
+.home-search button:hover { background: #174a47; }
+.home-stats { display: flex; flex-wrap: wrap; gap: .3rem .8rem; margin: 1.2rem 0 0 !important; font-size: .95rem; color: #4b5550; }
+.home-stats a { color: inherit; text-decoration: none; } .home-stats a:hover { text-decoration: underline; }
+.home-resume { display: inline-block; margin-top: .9rem; color: var(--accent); font-size: .95rem; }
+.home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 16px; }
+.home-card { text-decoration: none; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 1.5rem 1.6rem; display: flex; flex-direction: column; gap: .6rem; transition: border-color .15s, box-shadow .15s; }
+.home-card:hover { border-color: var(--accent); box-shadow: 0 6px 18px #1f5f5b14; }
+.home-title { font-size: 1.3rem; font-weight: 700; }
+.home-matn { font-family: "Thmanyah Serif Display", "Amiri", serif; font-size: 1.25rem; line-height: 1.9; }
+.home-matn small { font-family: inherit; font-size: .7em; color: var(--muted); }
+.home-intro { font-size: .95rem; color: #4b5550; }
+.home-verdict { font-size: 1rem; line-height: 1.8; background: var(--accent-bg); border-radius: 10px; padding: .6rem .8rem; }
+.home-verdict b { color: var(--accent); }
+.home-meta { font-size: .88rem; color: var(--muted); }
+.home-go { margin-top: auto; font-size: .95rem; color: var(--accent); }
+.home-more { display: flex; flex-wrap: wrap; gap: .5rem 1.6rem; font-size: .95rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+.home-more a { color: #4b5550; text-decoration: none; } .home-more a:hover { color: var(--accent); }
+.hadith-h1 { margin: .2rem 0 .4rem; font-size: 2rem; font-weight: 700; line-height: 1.4; }
+@media (max-width: 760px) {
+  .home-cards { grid-template-columns: minmax(0, 1fr); }
+  .home-hero { padding: 1.6rem 1.3rem; } .home-hero h1 { font-size: 1.6rem; }
+}
+
+/* ===== تصميم واحد لبقية الصفحات (العناوين والأقسام والأرقام والبطاقات) ===== */
+.page-title { margin: .2rem 0 1.6rem; }
+.page-title h1 { margin: 0; font-size: 2rem; font-weight: 700; line-height: 1.4; }
+.page-sub { margin-top: .35rem; font-size: 1rem; line-height: 1.8; color: #4b5550; max-width: 46rem; }
+.card { border-radius: 16px; box-shadow: none; }
+/* عناوين الأقسام: أيقونة بلا صندوق، والعدد رقمًا هادئًا */
+h2.sec { font-size: 1.2rem; gap: .5rem; }
+h2.sec .icon-box { background: transparent; width: auto; height: auto; }
+h2.sec .icon-box svg { width: 18px; height: 18px; }
+h2.sec > .chip { background: transparent; padding: 0; color: var(--muted); font-size: .95rem; }
+/* الأرقام: رقم كبير وتسمية، بلا صندوق أيقونة */
+.stat { border-radius: 16px; padding: .8rem 1.1rem; gap: .2rem; flex-direction: column; align-items: flex-start; }
+.stat .icon-box { display: none; }
+.stat b { font-size: 1.5rem; line-height: 1.2; }

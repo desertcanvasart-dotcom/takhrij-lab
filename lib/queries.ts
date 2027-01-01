@@ -6,18 +6,33 @@ export type Link = {
   mention_text: string | null; phrase_from_above: string | null;
 };
 
+export async function getLibraryCounts() {
+  const [c] = await sql`select (select count(*) from corpus_books)::int as books, (select count(*) from rijal_narrators)::int as narrators`.catch(() => [{ books: 0, narrators: 0 }]);
+  return c as { books: number; narrators: number };
+}
+
 export async function getHadiths() {
   return sql`
     select h.id, h.title,
       (select count(*) from routes r where r.hadith_id = h.id)::int as routes,
       (select count(*) from clusters c where c.hadith_id = h.id)::int as madars,
       (select count(distinct r.id) from routes r join route_sources rs on rs.route_id = r.id
-         join witnesses w on w.location_id = rs.location_id where r.hadith_id = h.id)::int as with_text
+         join witnesses w on w.location_id = rs.location_id where r.hadith_id = h.id)::int as with_text,
+      (select jsonb_build_object('matn', w.matn_text, 'work', wk.title, 'no', lo.hadith_no, 'author', wk.author)
+         from routes r join route_sources rs on rs.route_id = r.id join locations lo on lo.id = rs.location_id
+         join works wk on wk.id = lo.work_id join witnesses w on w.location_id = lo.id
+         where r.hadith_id = h.id and coalesce(w.matn_text, '') <> '' and r.status = 'مرفوع'
+         order by (lo.id = h.leading_matn_location) desc, coalesce((to_jsonb(wk)->>'sort_group')::int, 2), wk.author_death nulls last, lo.id limit 1) as lead,
+      (select count(*) from critic_statements cs where (cs.target_type = 'مخرج' and cs.target_id in (select id from clusters where hadith_id = h.id)))::int as critics
     from hadiths h order by h.id`;
 }
 
 export async function getHadith(id: number) {
-  const [h] = await sql`select * from hadiths where id = ${id}`;
+  const [h] = await sql`select h.*, (select jsonb_build_object('matn', w.matn_text, 'work', wk.title, 'no', lo.hadith_no, 'author', wk.author)
+         from routes r join route_sources rs on rs.route_id = r.id join locations lo on lo.id = rs.location_id
+         join works wk on wk.id = lo.work_id join witnesses w on w.location_id = lo.id
+         where r.hadith_id = h.id and coalesce(w.matn_text, '') <> '' and r.status = 'مرفوع'
+         order by (lo.id = h.leading_matn_location) desc, coalesce((to_jsonb(wk)->>'sort_group')::int, 2), wk.author_death nulls last, lo.id limit 1) as lead from hadiths h where h.id = ${id}`;
   if (!h) return null;
   const madars = await sql`
     select c.id, c.slug, c.label, n.display_name as sahabi, (to_jsonb(c)->>'parent_id')::int as parent_id,
