@@ -16,7 +16,13 @@ import {
 } from "@/lib/report";
 import "./report.css";
 type Note = Block & { key: string; conflict: boolean };
-export default function Report({ report }: { report: StudyReport }) {
+export default function Report({
+  report,
+  requested,
+}: {
+  report: StudyReport;
+  requested?: number;
+}) {
   const key = "takhrij:report:39:" + report.id;
   const [draft, set] = useState(emptyDraft),
     [ready, enable] = useState(false),
@@ -139,6 +145,24 @@ export default function Report({ report }: { report: StudyReport }) {
           </a>
           <h1>التقرير العلمي لتخريج الحديث</h1>
           <small role="status">{saved}</small>
+          <p>
+            يشمل التقرير الحديث بجميع مداراته.{" "}
+            {report.anchor && (
+              <>
+                مرجع المتابعات والتفرد{" "}
+                {requested === report.anchor ? "المختار" : "التلقائي"} ·{" "}
+                <bdi>
+                  {report.choices.find((r) => r.id === report.anchor)?.label}
+                </bdi>
+              </>
+            )}
+          </p>
+          {requested && requested !== report.anchor && (
+            <p role="alert">
+              الطريق المطلوب غير متاح كمرجع في هذا الحديث. راجع اختيار المرجع
+              قبل التصدير.
+            </p>
+          )}
         </div>
         <div className="r-actions">
           <button

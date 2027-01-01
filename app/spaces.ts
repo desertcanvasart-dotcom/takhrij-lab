@@ -103,7 +103,15 @@ export const spaces: Space[] = [
     links: [["report", "التقرير العلمي"]],
   },
 ];
-export function destination(link: string, hadith?: number) {
+export function destination(link: string, hadith?: number, route?: number) {
+  if (
+    link === "report" &&
+    hadith &&
+    route &&
+    Number.isSafeInteger(route) &&
+    route > 0
+  )
+    return "/hadith/" + hadith + "/report?route=" + route;
   if (!link.startsWith("/"))
     return hadith ? "/hadith/" + hadith + "/" + link : "";
   return hadith && ["/assistant", "/patterns", "/critics"].includes(link)
@@ -112,6 +120,8 @@ export function destination(link: string, hadith?: number) {
 }
 export function resolveTool(anchor: string, route = false) {
   if (route) return "routes";
+  const preset = presetFor(anchor);
+  if (preset) return preset.tool;
   if (anchor === "balance") return "investigate-pair";
   if (anchor === "ilal") return "investigation";
   if (/^proof-\d+$/.test(anchor)) return "assistant";
@@ -122,4 +132,16 @@ export function resolveTool(anchor: string, route = false) {
 }
 export function toolSpace(tool: string) {
   return spaces.find((s) => s.tools.some(([id]) => id === tool)) || spaces[0];
+}
+
+export const routePresets = {
+  "matrix-all": { tool: "matrix", status: "", text: "all" },
+  "matrix-marfu": { tool: "matrix", status: "مرفوع", text: "all" },
+  "matrix-mawquf": { tool: "matrix", status: "موقوف", text: "all" },
+  "routes-text": { tool: "routes", status: "", text: "yes" },
+} as const;
+export function presetFor(anchor: string) {
+  return Object.hasOwn(routePresets, anchor)
+    ? routePresets[anchor as keyof typeof routePresets]
+    : undefined;
 }

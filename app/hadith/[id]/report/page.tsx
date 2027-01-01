@@ -10,7 +10,16 @@ export default async function ReportPage({
   searchParams: Promise<{ route?: string }>;
 }) {
   const id = Number((await params).id);
-  const report = await loadReport(id, Number((await searchParams).route));
+  const requested = Number((await searchParams).route);
+  const report = await loadReport(id, requested);
   if (!report) notFound();
-  return <Report report={report} key={report.id} />;
+  return (
+    <Report
+      requested={
+        Number.isSafeInteger(requested) && requested > 0 ? requested : undefined
+      }
+      report={report}
+      key={report.id}
+    />
+  );
 }

@@ -1,4 +1,5 @@
 "use client";
+import WideView from "./WideView";
 // شجرة الطرق: الأسانيد مدموجة من الصحابي (يمينًا) إلى المصنفين (يسارًا)، تلتقي عند المدار.
 // SVG خالص بلا مكتبات. الضغط على راوٍ يُبرز الطرق المارّة به ويفتح ترجمته في اللوحة الجانبية.
 import { useEffect, useRef, useState } from "react";
@@ -128,9 +129,12 @@ export default function RouteTree({ routes, links, sources, madarId, briefs }: {
     const gc = gradeClass(b?.grade);
     const picked = sel === n.narrator;
     const sub = [b?.death ? `ت ${b.death}` : null, b?.grade ? b.grade.split(" ").slice(0, 2).join(" ") : null].filter(Boolean).join(" · ");
+    const activate = () => { const nv = picked ? null : n.narrator; setSel(nv); if (nv !== null && b?.rid) window.dispatchEvent(new CustomEvent("rawi:open", { detail: b.rid })); };
     nodes.push(
-      <g key={n.key} className={`g-${gc}`} style={{ cursor: "pointer", opacity: on(n.routes) ? 1 : 0.25, transition: "opacity .2s" }}
-        onClick={() => { const nv = picked ? null : n.narrator; setSel(nv); if (nv !== null && b?.rid) window.dispatchEvent(new CustomEvent("rawi:open", { detail: b.rid })); }}>
+      <g key={n.key} tabIndex={0} role="button" aria-pressed={picked} aria-label={n.name+" · "+n.routes.size+" طرق"}
+        onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate()}}}
+        className={`g-${gc}`} style={{ cursor: "pointer", opacity: on(n.routes) ? 1 : 0.25, transition: "opacity .2s" }}
+        onClick={activate}>
         <title>{`${n.name} — ${n.routes.size} طريقًا${b?.grade ? " — " + b.grade : ""}`}</title>
         <rect x={nx - w / 2} y={ny - BOX_H / 2} width={w} height={BOX_H} rx={8}
           fill={isMadar ? "var(--accent)" : "#fff"} stroke={picked ? "#e8b04a" : isMadar ? "var(--accent)" : "var(--g)"} strokeWidth={picked ? 3 : 1.4} />
@@ -161,7 +165,7 @@ export default function RouteTree({ routes, links, sources, madarId, briefs }: {
       leaves.push(
         <g key={n.key + "#" + lf.slugs.join()} style={{ opacity: on(new Set([...n.routes].filter((id) => lf.slugs.includes(slug.get(id)!)))) ? 1 : 0.2 }}>
           <path d={`M${nx},${n.y} C${(nx + lx) / 2},${n.y} ${(nx + lx) / 2},${ly} ${lx},${ly}`} fill="none" stroke={color} strokeWidth={1} strokeOpacity={0.5} strokeDasharray="3 3" />
-          <a href={`#${lf.slugs[0]}`} onClick={e => {
+          <a href={`#${lf.slugs[0]}`} aria-label={lf.slugs.join("، ")+" · "+lf.label} onClick={e => {
             if (!investigate) return;
             e.preventDefault();
             if (weak) return;
@@ -204,14 +208,14 @@ export default function RouteTree({ routes, links, sources, madarId, briefs }: {
             : <>يمرّ بـ<b>{selName}</b> <b className="text-[var(--accent)]">{lit.size}</b> من {total} طريقًا</>}
         </span>
       </div>
-      <div className="overflow-x-auto">
+      <WideView tree>
       <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: "block", minWidth: width }}
         fontFamily="Thmanyah Serif Display, IBM Plex Sans Arabic, sans-serif">
         {edges}
         {leaves}
         {nodes}
       </svg>
-      </div>
+      </WideView>
       <div className="flex flex-wrap gap-4 items-center text-xs text-[var(--muted)] px-4 py-2 border-t border-[var(--line)]">
         <span className="inline-flex items-center gap-1"><span className="inline-block w-6 h-[3px] rounded" style={{ background: "var(--accent)" }} />مرفوع</span>
         <span className="inline-flex items-center gap-1"><span className="inline-block w-6 h-[3px] rounded" style={{ background: "var(--warn)" }} />موقوف</span>

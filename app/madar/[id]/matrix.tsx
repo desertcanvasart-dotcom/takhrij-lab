@@ -1,4 +1,5 @@
 "use client";
+import WideView from "./WideView";
 // مصفوفة الأسانيد: كل طريق صف، والرواة مصفوفون في أعمدة من الصحابي نزولًا، يلتقون عند عمود المدار.
 // ما خالف أكثر الطرق في عموده يُلوَّن، والمكرر من الصف السابق يُخفَّف.
 import { useEffect, useMemo, useState } from "react";
@@ -11,16 +12,20 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
   const [onlyDiff, setOnlyDiff] = useState(false);
   const [hideRep, setHideRep] = useState(true);
   const [phr, setPhr] = useState(false);
-  const [st] = useState<Set<string>>(new Set(rows.map((r) => r.status ?? "—")));
+
   const [only, setOnly] = useState<Set<string> | null>(null);
   useEffect(() => {
-    const f = (e: Event) => setOnly(new Set((e as CustomEvent<string[]>).detail));
+    const f = (e: Event) => {
+      const visible = new Set((e as CustomEvent<string[]>).detail);
+      setOnly(visible);
+      pick(old=>old.filter(code=>visible.has(code)));
+    };
     window.addEventListener("routes:filter", f);
     return () => window.removeEventListener("routes:filter", f);
   }, []);
 
   const shown = useMemo(() => {
-    const rs = rows.filter((r) => st.has(r.status ?? "—") && (!only || only.has(r.slug)));
+    const rs = rows.filter((r) => (!only || only.has(r.slug)));
     // ترتيب يجمع المتشابه: بالأسماء من الصحابي نزولًا
     return [...rs].sort((a, b) => {
       for (let i = 0; i < cols.length; i++) {
@@ -29,7 +34,7 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
       }
       return 0;
     });
-  }, [rows, st, only, cols.length]);
+  }, [rows, only, cols.length]);
 
   // الأكثر في كل عمود
   const major = cols.map((_, i) => {
@@ -43,7 +48,7 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
   const visible = cols.map((_, i) => !onlyDiff || !major[i].uniform);
 
   const btn = (on: boolean, label: string, f: () => void) => (
-    <button onClick={f} className={`chip ${on ? "chip-accent" : ""} hover:border-[var(--accent)]`}>{on ? "✓ " : ""}{label}</button>
+    <button aria-pressed={on} onClick={f} className={`chip ${on ? "chip-accent" : ""} hover:border-[var(--accent)]`}>{on ? "✓ " : ""}{label}</button>
   );
   return (
     <div className="card !p-0">
@@ -58,7 +63,8 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
         {btn(phr, "صيغ الأداء", () => setPhr(!phr))}
         <span className="ms-auto text-xs text-[var(--muted)]">{shown.length} طريقًا · <span className="inline-block w-3 h-3 align-middle rounded" style={{ background: "#fdecea" }} /> يخالف أكثر الطرق في عموده (حيث للعمود أكثرية)</span>
       </div>
-      <div className="overflow-auto max-h-[75vh]">
+      {onlyDiff && shown.length>0 && !visible.some(Boolean) && <p role="status">لا اختلاف بين أسماء الرواة في الأعمدة المشتركة للطرق المعروضة.</p>}
+      <WideView>
         <table className="mx">
           <thead><tr>
             <th>الطريق</th>
@@ -96,7 +102,7 @@ export default function Matrix({ rows, cols }: { rows: MRow[]; cols: string[] })
             })}
           </tbody>
         </table>
-      </div>
+      </WideView>
     </div>
   );
 }

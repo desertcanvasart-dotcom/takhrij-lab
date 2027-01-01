@@ -51,7 +51,7 @@ export function SubMadars({ chains, madarId, briefs }: { chains: ReturnType<type
               {sts.size > 1 && <span className="chip chip-rose">اختُلف عليه رفعًا ووقفًا</span>}
               <span className="text-xs text-[var(--muted)] ms-auto">{e.depth === 1 ? "عن المدار مباشرة" : `على بُعد ${e.depth} من المدار`}</span>
             </div>
-            <table className="tbl mt-2 text-sm"><tbody>
+            <div className="tbl-wrap" tabIndex={0} role="region" aria-label="تفاصيل الرواة والطرق"><table className="tbl mt-2 text-sm"><tbody>
               {[...e.students.entries()].sort((a, b) => b[1].routes.length - a[1].routes.length).map(([sid, s]) => (
                 <tr key={sid}>
                   <td className="w-44"><Name id={sid} name={s.name} briefs={briefs} /><div className="text-xs text-[var(--muted)]">{meta(briefs[sid])}</div></td>
@@ -59,7 +59,7 @@ export function SubMadars({ chains, madarId, briefs }: { chains: ReturnType<type
                   <td>{slugLinks(s.routes.map((r) => r.slug))}</td>
                 </tr>
               ))}
-            </tbody></table>
+            </tbody></table></div>
           </div>
         );
       })}
@@ -82,7 +82,7 @@ export function NarratorAlerts({ chains, links, sources, briefs, manual }: {
   const srcLabel = (s: Src) => [String(s.author ?? s.work ?? "").split("،")[0], s.hadith_no].filter(Boolean).join(" ");
   if (!ikh.length && !tad.length) return <p className="text-sm text-[var(--muted)]">لم يوصف أحد من رواة هذه الأسانيد في التقريب بالاختلاط أو التدليس.</p>;
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4 narrator-alerts">
       {ikh.map((id) => {
         const rows = new Map<number, { name: string; routes: R[]; phrases: Set<string> }>();
         for (const { r, chain } of chains) {
@@ -103,7 +103,7 @@ export function NarratorAlerts({ chains, links, sources, briefs, manual }: {
               <span className="text-xs text-[var(--muted)]">{meta(briefs[id])}</span>
             </div>
             <p className="text-sm mt-1">التقريب: «{briefs[id].flags!.filter((f) => /اختلط|اختلاط|تغي/.test(f)).join("، ")}»</p>
-            <table className="tbl mt-2 text-sm">
+            <div className="tbl-wrap" tabIndex={0} role="region" aria-label="تفاصيل الرواة والطرق"><table className="tbl mt-2 text-sm">
               <thead><tr><th>الراوي عنه</th><th>وفاته وطبقته وبلده</th><th>صيغته</th><th>الوجه</th><th>قبل الاختلاط أو بعده</th><th>الطرق</th></tr></thead>
               <tbody>
                 {[...rows.entries()].map(([sid, row]) => {
@@ -120,7 +120,7 @@ export function NarratorAlerts({ chains, links, sources, briefs, manual }: {
                   );
                 })}
               </tbody>
-            </table>
+            </table></div>
           </div>
         );
       })}
@@ -143,13 +143,13 @@ export function NarratorAlerts({ chains, links, sources, briefs, manual }: {
             </div>
             <p className="text-sm mt-1">التقريب: «{briefs[id].flags!.filter((f) => /دلس|تدليس/.test(f)).join("، ")}»</p>
             {rows.length > 0 ? (
-              <table className="tbl mt-2 text-sm">
+              <div className="tbl-wrap" tabIndex={0} role="region" aria-label="تفاصيل الرواة والطرق"><table className="tbl mt-2 text-sm">
                 <thead><tr><th>الطريق</th><th>المصدر</th><th>صيغته عن شيخه</th><th></th></tr></thead>
                 <tbody>{rows.map((x, i) => (
                   <tr key={i}><td className="w-16"><a href={`#${x.slug}`} className="link">{x.slug}</a></td><td>{x.src}</td><td>{x.phrase}</td>
                     <td><span className={x.kind === "صرّح بالسماع" ? "chip chip-accent" : x.kind === "عنعن" ? "chip chip-rose" : "chip"}>{x.kind}</span></td></tr>
                 ))}</tbody>
-              </table>
+              </table></div>
             ) : <p className="text-xs text-[var(--muted)]">لا توجد أسانيد مقطّعة من المصادر لهذا الراوي بعد.</p>}
           </div>
         );

@@ -215,6 +215,18 @@ export default function Support({ book }: { book: Book }) {
     limit(false);
     move(0);
   }
+  useEffect(() => {
+    function receive(e: Event) {
+      const route = (e as CustomEvent<number>).detail;
+      if (!routes.some((r) => r.id === route)) return;
+      clear();
+      select(route);
+      pick(0);
+      setPivot(0);
+    }
+    window.addEventListener("support:select", receive);
+    return () => window.removeEventListener("support:select", receive);
+  }, [routes]);
   async function search() {
     clear();
     const request = new AbortController();
