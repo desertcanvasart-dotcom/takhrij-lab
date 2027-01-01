@@ -10,9 +10,12 @@ export async function setUsable(form: FormData) {
   const usable = v === "يُستشهد به" || v === "لا يُستشهد به" ? v : null;
   const reason = String(form.get("reason") || "").trim() || null;
   try {
-    await sql`update takhrij.routes set usable = ${usable}, usable_reason = ${reason}, usable_by = 'الباحث', usable_at = now() where id = ${route}`;
+    const saved=await sql`update takhrij.routes set usable = ${usable}, usable_reason = ${reason}, usable_by = 'الباحث', usable_at = now() where id = ${route} returning id`;
+    if (!saved.length) return false;
   } catch (e) {
     console.error("setUsable: شغّل db/009_step3.sql أولًا", e);
+    return false;
   }
   revalidatePath(`/madar/${madar}`);
+  return true;
 }

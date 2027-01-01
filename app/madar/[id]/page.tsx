@@ -11,13 +11,14 @@ import RouteTree from "./tree";
 import Compare from "./compare";
 import {readings} from "@/lib/diff";
 import { SubMadars, NarratorAlerts, chainsOf } from "./analysis";
-import { setUsable } from "./actions";
+import Usability from "./Usability";
+import Studio,{Pane} from "../../Studio";
 import Matrix, { type MRow, type Cell } from "./matrix";
 import Filters, { type FRoute } from "./filters";
 import { sighaOf } from "@/lib/sigha";
 import { Table2 } from "lucide-react";
 import { Layers, ShieldAlert, Ban } from "lucide-react";
-import { Network, MapPin } from "lucide-react";
+import { Network } from "lucide-react";
 import { mapNarrators, type Brief } from "@/lib/rijal";
 import { gradeClass } from "@/lib/grade";
 import { GradeLegend } from "../../rawi-panel";
@@ -148,15 +149,14 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
   const withText = routes.filter((r) => (srcByRoute.get(r.id) || []).some((s) => s.witness)).length;
 
   return (
-    <div>
-      <div className="text-sm text-[var(--muted)] flex flex-wrap items-center gap-1">
-        <Link href={`/hadith/${cluster.hadith_id}`} className="inline-flex items-center gap-1"><ArrowRight size={14} />{cluster.hadith_title}</Link>
-        <Link className="link" href={`/patterns?hadith=${cluster.hadith_id}`}>الأنماط الحديثية</Link>
-        <Link className="link ms-auto" href={`/hadith/${cluster.hadith_id}/report`}><BookMarked className="inline" size={15}/> التقرير العلمي للحديث</Link>
-        {parent && <><span>/</span><Link href={`/madar/${parent.id}`} className="hover:text-[var(--accent)]">{parent.label}</Link></>}
+    <Studio key={cluster.id} madar={cluster.id} hadith={cluster.hadith_id} title={madar ? "المدار · "+madar.name : cluster.label}>
+      <Pane tools="overview">
+      <div id="overview" className="ws-overview">
+      <Link href={`/hadith/${cluster.hadith_id}`} className="link">{cluster.hadith_title}</Link>
+      {parent&&<Link href={`/madar/${parent.id}`} className="link ms-3">المدار الأعلى · {parent.label}</Link>}
+      <Link className="link ms-3" href={`/hadith/${cluster.hadith_id}/report`}>التقرير العلمي</Link>
       </div>
-      <h1 className="text-2xl font-bold mt-1">{madar ? `المدار: ${madar.name}` : cluster.label}</h1>
-      <div className="mt-4 grid gap-3 grid-cols-2 md:grid-cols-6">
+      <div className="mt-4 grid gap-3 grid-cols-2 md:grid-cols-3">
         <a href="#matrix" className="hover:opacity-80"><Stat icon={RouteIcon} tone="info" value={routes.length} label="طريقًا" /></a>
         <a href="#matrix" className="hover:opacity-80"><Stat icon={Table2} value={marfu} label="مرفوع" /></a>
         <a href="#matrix" className="hover:opacity-80"><Stat icon={Table2} tone="warn" value={mawquf} label="موقوف" /></a>
@@ -183,20 +183,19 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         </div>
       )}
 
-      <nav className="pill-nav mt-5 flex flex-wrap gap-2">
-        {([["tree", "شجرة الطرق", Network], ["atlas", "خريطة الانتقال", MapPin], ["matn", "تحليل المتون", GitCompare], ["compare", "أوجه الروايات", GitCompare], ["wujuh", "الرواة عن المدار", Users], ["sub", "الاختلاف دون المدار", Layers], ["alerts", "الاختلاط والتدليس", ShieldAlert], ["critics", "أقوال الأئمة", Quote], ["qarain", "القرائن", Scale], ["ilal", "لوحة التحقيق والعلل", Scale], ["investigate-pair", "ميزان الترجيح", Scale], ["methods", "مناهج النقاد", BookMarked], ["simulation", "اختبار المتانة", BookMarked], ["audit", "التدقيق العلمي", BookMarked], ["assistant", "المساعد البحثي", BookMarked], ["solitary", "التفرد والغرابة", Network], ["support", "المتابعات والشواهد", Network], ["impact", "أثر الأدلة", ShieldAlert], ["decisions", "سجل القرارات", ScrollText], ["variants", "مواضع الاختلاف", GitCompare],
-          ["matrix", "مصفوفة الأسانيد", Table2], ["routes", "الطرق ونصوصها", RouteIcon], ["ittisal", "الاتصال والتعيين", Link2], ["issues", "مشكلات الطبعات", AlertTriangle]] as const).map(([a, t, Icon]) => (
-          <a key={a} href={`#${a}`}><Icon />{t}</a>
-        ))}
-      </nav>
-
+      </Pane>
+      <Pane tools="tree">
       <Section id="tree" icon={Network} title="شجرة الطرق" count={routes.length} />
       <RouteTree key={"RouteTree-" + cluster.id} routes={routes as unknown as { id: number; slug: string; status: string | null; usable: string | null }[]} links={links}
         sources={sources as unknown as { route_id: number; author: string | null; work: string | null; hadith_no: string | null; cited_as: string | null; superseded?: boolean }[]}
         madarId={madar?.id ?? null} briefs={briefs} />
 
+      </Pane>
+      <Pane tools="matn">
       <Section id="matn" icon={BookMarked} title="تحليل المتون والمقارنة اللفظية" />
       <Compare key={"Compare-" + cluster.id} ws={witnesses} links={links.map(({route_id,location_id,narrator_id,display_name,position})=>({route_id,location_id,narrator_id,display_name,position}))} />
+      </Pane>
+      <Pane tools="compare">
       <Section id="compare" icon={GitCompare} tone="info" title="قارن الروايات">
         <span className="text-sm font-normal text-[var(--muted)]">الحديث واحد، لكن كل راوٍ نقله بلفظه</span>
       </Section>
@@ -250,6 +249,8 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       )}
 
 
+      </Pane>
+      <Pane tools="wujuh">
       <Section id="wujuh" icon={Users} tone="info" title={<>الرواة عن {madar?.name ?? "المدار"}</>} count={studentRows.length} />
       <table className="tbl card">
         <thead><tr><th>الراوي عنه</th><th>الوجه</th><th>تسمية الصحابي</th><th>الطرق</th></tr></thead>
@@ -265,17 +266,23 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         </tbody>
       </table>
 
+      </Pane>
+      <Pane tools="sub">
       <Section id="sub" icon={Layers} tone="info" title="الاختلاف على الرواة دون المدار">
         <span className="text-sm font-normal text-[var(--muted)]">مدارات فرعية مقترحة آليًا من الأسانيد</span>
       </Section>
       <SubMadars chains={chainsOf(routes as unknown as Parameters<typeof chainsOf>[0], byRoute)} madarId={madar?.id ?? null} briefs={briefs} />
 
+      </Pane>
+      <Pane tools="alerts">
       <Section id="alerts" icon={ShieldAlert} tone="warn" title="الاختلاط والتدليس في رجال الأسانيد">
         <span className="text-sm font-normal text-[var(--muted)]">بعبارة التقريب، والحكم في أثره للباحث</span>
       </Section>
       <NarratorAlerts chains={chainsOf(routes as unknown as Parameters<typeof chainsOf>[0], byRoute)} links={links} sources={sources as never} briefs={briefs}
         manual={ikhtilatStudents as never} />
 
+      </Pane>
+      <Pane tools="critics">
       <Section id="critics" icon={Quote} tone="rose" title="أقوال الأئمة" count={critics.length} />
       <div className="grid gap-3">
         {critics.map((c) => (
@@ -292,6 +299,8 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         ))}
       </div>
 
+      </Pane>
+      <Pane tools="qarain">
       <Section id="qarain" icon={Scale} tone="warn" title="قرائن الترجيح" count={qarain.length}>
         <span className="text-sm font-normal text-[var(--muted)]">تُعرض ولا تُجمع في نتيجة حسابية</span>
       </Section>
@@ -305,9 +314,12 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         </tbody>
       </table>
 
-      <Section id="ilal" icon={Scale} title="العلل الخفية والترجيح بين الروايات" />
+      </Pane>
+      <Pane tools="investigation assistant audit simulation impact solitary support atlas investigate-pair connections opinions policy methods decisions ilal-notes">
       <Ilal key={"Ilal-" + cluster.id} study={adaptIlal(d, briefs)} context={researchData(d.profiles, policies, pairs, ikhtilatStudents)} />
 
+      </Pane>
+      <Pane tools="variants">
       <Section id="variants" icon={GitCompare} tone="info" title="مواضع الاختلاف" count={variants.length} />
       <div className="grid gap-4">
         {variants.map((v) => (
@@ -324,14 +336,22 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         ))}
       </div>
 
+      </Pane>
+      <Pane tools="matrix">
       <Section id="matrix" icon={Table2} tone="info" title="مصفوفة الأسانيد" count={routes.length}>
         <span className="text-sm font-normal text-[var(--muted)]">الرواة في أعمدة من الصحابي نزولًا، فيظهر موضع الاختلاف</span>
       </Section>
+      </Pane>
+      <Pane tools="matrix routes">
       <Filters key={"Filters-" + cluster.id} routes={fRoutes} narrators={fNarrators} />
+      </Pane>
+      <Pane tools="matrix">
       <div className="mt-3"><Matrix key={"Matrix-" + cluster.id} rows={mxRows} cols={mxCols} /></div>
 
+      </Pane>
+      <Pane tools="routes">
       <Section id="routes" icon={RouteIcon} title="الطرق ونصوصها" count={routes.length}>
-        <a href="#matrix" className="text-sm font-normal link">التصفية من الشريط فوق المصفوفة</a>
+        <a href="#matrix" className="text-sm font-normal link">عرض المصفوفة</a>
       </Section>
       <div className="mb-3"><GradeLegend /></div>
       <div className="grid gap-3">
@@ -345,7 +365,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
           if (firstLoc) for (const l of links) if (l.route_id === r.id && l.location_id === firstLoc.location_id) phrases.set(l.narrator_id, l.phrase_from_above);
           const shown = chain.map((l) => (l.phrase_from_above || !phrases.has(l.narrator_id) ? l : { ...l, phrase_from_above: phrases.get(l.narrator_id) ?? null }));
           return (
-            <details key={r.id} id={r.slug} data-route={r.slug} className="card card-hover card-stripe group" style={{ ["--stripe" as string]: r.status === "موقوف" ? "var(--warn)" : "var(--accent)" }}>
+            <details key={r.id} tabIndex={-1} id={r.slug} data-route={r.slug} className="card card-hover card-stripe group" style={{ ["--stripe" as string]: r.status === "موقوف" ? "var(--warn)" : "var(--accent)" }}>
               <summary className="cursor-pointer list-none flex flex-wrap items-center gap-2">
                 <ChevronDown size={16} className="text-[var(--muted)] transition-transform group-open:rotate-180" />
                 <span className="font-mono text-xs text-[var(--muted)]">{r.slug}</span>
@@ -353,21 +373,13 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
                 {r.kind !== "مسندة" && <span className="chip">{r.kind}</span>}
                 {r.usable === "لا يُستشهد به" && <span className="chip chip-rose" title={r.usable_reason ?? ""}><Ban />لا يُستشهد به</span>}
                 {hasText ? <span className="chip chip-accent"><FileCheck2 />له نص</span> : <span className="chip chip-warn"><FileX2 />بلا نص بعد</span>}
-                <span className="flex-1 min-w-[18rem] leading-8"><Chain links={shown} briefs={briefs} short /></span>
+                <span className="flex-1 min-w-[min(18rem,100%)] leading-8"><Chain links={shown} briefs={briefs} short /></span>
               </summary>
               <div className="mt-3 grid gap-3">
                 {r.sahabi_as_named && <div className="text-sm"><span className="text-[var(--muted)]">تسمية الصحابي كما وردت: </span>{r.sahabi_as_named}</div>}
                 {r.verdict && <div className="text-sm"><span className="text-[var(--muted)]">حكم الباحث: </span>{r.verdict}</div>}
                 {r.note && <div className="text-sm"><span className="text-[var(--muted)]">ملاحظة: </span>{r.note}</div>}
-                <form action={setUsable} className="flex flex-wrap items-center gap-2 text-sm rounded-lg border border-dashed border-[var(--line)] px-3 py-2">
-                  <input type="hidden" name="route" value={r.id} /><input type="hidden" name="madar" value={cluster.id} />
-                  <span className="text-[var(--muted)]">صلاحيته للاعتبار:</span>
-                  <select name="usable" defaultValue={r.usable ?? ""} className="field px-2 py-1">
-                    <option value="">لم يُحكم بعد</option><option>يُستشهد به</option><option>لا يُستشهد به</option>
-                  </select>
-                  <input name="reason" defaultValue={r.usable_reason ?? ""} placeholder="السبب (مثلًا: فيه متروك)" className="field px-2 py-1 flex-1 min-w-[12rem]" />
-                  <button className="chip chip-accent">حفظ</button>
-                </form>
+                <Usability route={r.id} madar={cluster.id} usable={r.usable??""} reason={r.usable_reason??""}/>
                 {srcs.filter((s) => !s.superseded).map((s, i) => {
                   let own = links.filter((l) => l.route_id === r.id && l.location_id === s.location_id).sort((a, b) => a.position - b.position);
                   if (s.witness && !own.some((l) => l.position > 0)) own = [...own, ...chain.filter((l) => l.mention_text)];
@@ -398,6 +410,8 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         })}
       </div>
 
+      </Pane>
+      <Pane tools="ittisal">
       <Section id="ittisal" icon={Link2} tone="info" title="الاتصال والتعيين" />
       <table className="tbl card">
         <thead><tr><th>الصلة</th><th>السماع</th><th>الدليل</th></tr></thead>
@@ -414,12 +428,15 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
         </table>
       )}
 
+      </Pane>
+      <Pane tools="issues">
       <Section id="issues" icon={AlertTriangle} tone="warn" title="مشكلات الطبعات" count={issues.length} />
       <table className="tbl card">
         <tbody>
           {issues.map((x) => <tr key={x.id}><td className="w-44"><span className="chip chip-warn">{x.kind}</span></td><td className="text-sm">{x.evidence}</td><td className="text-xs text-[var(--muted)] w-40">{x.author}، {x.work}</td></tr>)}
         </tbody>
       </table>
-    </div>
+      </Pane>
+    </Studio>
   );
 }

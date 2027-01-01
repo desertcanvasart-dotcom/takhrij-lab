@@ -1,4 +1,5 @@
 "use client";
+import {jumpTo} from "../../Studio";
 import { useMemo, useState } from "react";
 import {
   tracePeople,
@@ -152,7 +153,7 @@ export default function Compare({
         detail: { ids: routes, phrase: query, view: types[view] },
       }),
     );
-    document.getElementById("tree")?.scrollIntoView();
+    jumpTo("tree");
   }
   function save(phrase: boolean) {
     const texts = phrase ? matches : selected;

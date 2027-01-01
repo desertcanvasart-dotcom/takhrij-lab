@@ -38,6 +38,10 @@ export default function Filters({ routes, narrators }: { routes: FRoute[]; narra
 
   const active = st.length !== statuses.length || text !== "all" || nar !== "" || sig !== "" || hideWeak;
   const reset = () => { setSt(statuses); setText("all"); setNar(""); setMode("in"); setSig(""); setHideWeak(false); };
+  useEffect(() => {
+    window.addEventListener("routes:reset",reset)
+    return ()=>window.removeEventListener("routes:reset",reset)
+  },[reset])
   const chip = (on: boolean, label: string, f: () => void) => (
     <button key={label} onClick={f} className={`chip ${on ? "chip-accent" : ""} hover:border-[var(--accent)]`}>{label}</button>
   );
@@ -50,17 +54,17 @@ export default function Filters({ routes, narrators }: { routes: FRoute[]; narra
         {chip(text === "no", "بلا نص", () => setText(text === "no" ? "all" : "no"))}
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <select value={mode} onChange={(e) => setMode(e.target.value as "in" | "out")} className="field px-1.5 py-1">
+        <select aria-label="اشتمال الطريق على الراوي" value={mode} onChange={(e) => setMode(e.target.value as "in" | "out")} className="field px-1.5 py-1">
           <option value="in">يمرّ بـ</option><option value="out">لا يمرّ بـ</option>
         </select>
-        <select value={nar} onChange={(e) => setNar(e.target.value ? Number(e.target.value) : "")} className="field px-1.5 py-1 max-w-[14rem]">
+        <select aria-label="الراوي" value={nar} onChange={(e) => setNar(e.target.value ? Number(e.target.value) : "")} className="field px-1.5 py-1 max-w-[14rem]">
           <option value="">أي راوٍ</option>
           {narrators.map((n) => <option key={n.id} value={n.id}>{n.name} ({n.n})</option>)}
         </select>
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span className="text-[var(--muted)]">{nar !== "" && mode === "in" ? "وصيغته عن شيخه" : "في إسناده صيغة"}</span>
-        <select value={sig} onChange={(e) => setSig(e.target.value)} className="field px-1.5 py-1">
+        <select aria-label="صيغة الأداء" value={sig} onChange={(e) => setSig(e.target.value)} className="field px-1.5 py-1">
           <option value="">أي صيغة</option>{SIGHA.map((x) => <option key={x}>{x}</option>)}
         </select>
       </span>
