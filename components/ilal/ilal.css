@@ -499,3 +499,13 @@
 }
 .ilal28 .ai40 aside:empty { display: none; }
 .ilal28 .ai40 blockquote { white-space: pre-wrap; margin-block: .65rem; }
+
+.ilal28 .audit41 { scroll-margin-top: 8rem; line-height: 1.9; }
+.ilal28 .audit41 > .il-row { background: var(--accent-bg); padding: .8rem; border-radius: 12px; margin-block: .8rem; }
+.ilal28 .audit-item { border-bottom: 1px solid var(--line); padding-block: .65rem; }
+.ilal28 .audit-item summary span { font-size: .84rem; border-inline-start: 4px solid var(--accent); padding-inline: .55rem; }
+.ilal28 .audit-item [data-level="0"] { border-color: #ae4136; color: #872d21; }
+.ilal28 .audit-item [data-level="1"] { border-color: #c66b28; color: #984514; }
+.ilal28 .audit-item [data-level="2"] { border-color: #bd933c; color: #795a1b; }
+.ilal28 .audit-item :is(p,small) { white-space: pre-wrap; margin-block: .6rem; }
+.ilal28 .audit-item form { padding: .8rem; background: #faf8f3; border-radius: 12px; }
