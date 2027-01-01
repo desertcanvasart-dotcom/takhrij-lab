@@ -247,3 +247,232 @@ export function usage(rows: Statement[], word: string) {
     narrators: subset.filter((x) => x.kind === "راو").length,
   };
 }
+
+export type ContextLink = {
+  statement_id: number;
+  hadith_id: number;
+  cluster_id: number | null;
+};
+export type Connection = {
+  hadith: number;
+  cluster: number | null;
+  direct: boolean;
+};
+export function indexContexts(rows: Statement[], links: ContextLink[]) {
+  const index = new Map<number, Connection[]>();
+  const indirect = new Set<number>();
+  for (const r of rows) {
+    const shared = r.kind === "راو" || r.kind === "صلة";
+    if (shared) indirect.add(r.id);
+    index.set(
+      r.id,
+      !shared && r.hadith != null
+        ? [{ hadith: r.hadith, cluster: r.cluster, direct: true }]
+        : [],
+    );
+  }
+  for (const l of links) {
+    if (!indirect.has(l.statement_id)) continue;
+    const items = index.get(l.statement_id)!;
+    if (
+      !items.some((c) => c.hadith === l.hadith_id && c.cluster === l.cluster_id)
+    )
+      items.push({ hadith: l.hadith_id, cluster: l.cluster_id, direct: false });
+  }
+  return index;
+}
+// Match wording only in the quoted text. A topic can include a negation, a
+// question or someone else's words and therefore does not establish a position.
+export const themes = [
+  {
+    title: "الترجيح بين الروايات",
+    terms: [
+      "أصح",
+      "وأصح",
+      "أولى",
+      "وأولى",
+      "المحفوظ",
+      "محفوظ",
+      "الصواب",
+      "بالصواب",
+      "أشبه",
+      "أرجح",
+    ],
+  },
+  {
+    title: "التفرد والاختلاف",
+    terms: [
+      "تفرد",
+      "تفرّد به",
+      "انفرد",
+      "اختلف",
+      "واختلف",
+      "خالف",
+      "يخالف",
+      "لم يروه",
+      "لا نعرفه إلا",
+      "غريب",
+    ],
+  },
+  {
+    title: "الوصل والسماع",
+    terms: [
+      "سمع",
+      "يسمع",
+      "سماعه",
+      "مرسل",
+      "أرسله",
+      "وصله",
+      "متصل",
+      "منقطع",
+      "يرسل",
+    ],
+  },
+  {
+    title: "الرفع والوقف",
+    terms: ["مرفوع", "موقوف", "رفعه", "وقفه", "يرفعه", "مرفوعا", "موقوفا"],
+  },
+  {
+    title: "الضبط والخطأ",
+    terms: [
+      "ثقة",
+      "ثقات",
+      "ثبت",
+      "صدوق",
+      "حافظ",
+      "حفظه",
+      "يخطئ",
+      "أخطأ",
+      "وهم",
+      "اختلط",
+      "تغير",
+      "أوثق",
+      "ضعيف",
+    ],
+  },
+  {
+    title: "ألفاظ الحكم على الرواية",
+    terms: [
+      "صحيح",
+      "الصحيح",
+      "حسن",
+      "منكر",
+      "باطل",
+      "لا يصح",
+      "ليس بصحيح",
+      "يصح",
+      "بالصحيح",
+    ],
+  },
+  { title: "الاستثناء والتقييد", terms: markers },
+];
+export function methodGroups(rows: Statement[]) {
+  const eligible = rows.filter(attributed);
+  return themes
+    .map(({ title, terms }) => {
+      const hits = eligible.flatMap((row) => {
+        const words = terms.filter((w) => contains(row.body, w));
+        return words.length ? [{ row, words }] : [];
+      });
+      return { title, hits };
+    })
+    .filter((g) => g.hits.length)
+    .sort((a, b) => b.hits.length - a.hits.length);
+}
+export function dossier(rows: Statement[], index: Map<number, Connection[]>) {
+  const eligible = rows.filter(attributed);
+  const contexts = new Map<
+    number,
+    { direct: Set<number>; indirect: Set<number> }
+  >();
+  const sources = new Map<string, Statement[]>();
+  const distinct = new Set<string>();
+  for (const s of eligible) {
+    for (const c of index.get(s.id) ?? []) {
+      const group = contexts.get(c.hadith) ?? {
+        direct: new Set<number>(),
+        indirect: new Set<number>(),
+      };
+      group[c.direct ? "direct" : "indirect"].add(s.id);
+      contexts.set(c.hadith, group);
+    }
+    const ref = s.work
+      ? [s.author, s.work].filter(Boolean).join(" · ")
+      : s.via
+        ? "بواسطة " + s.via
+        : s.location
+          ? "موضع " + s.location
+          : "دون إحالة";
+    if (!sources.has(ref)) sources.set(ref, []);
+    sources.get(ref)!.push(s);
+    distinct.add(
+      JSON.stringify([identity(s), comparisonKey(s) ?? s.id, plain(s.body)]),
+    );
+  }
+  return {
+    contexts,
+    distinct: distinct.size,
+    sources: [...sources].sort((a, b) => b[1].length - a[1].length),
+    groups: methodGroups(eligible),
+  };
+}
+export function peerContexts(selected: Statement[], pool: Statement[]) {
+  const keys = new Set(selected.map(comparisonKey).filter(Boolean));
+  const self = new Set(selected.map(identity));
+  const peers = pool.filter(
+    (r) => !self.has(identity(r)) && keys.has(comparisonKey(r)),
+  );
+  return directory(peers)
+    .map((p) => {
+      const other = peers.filter((s) => identity(s) === p.key);
+      const shared = new Set(other.map(comparisonKey));
+      return {
+        ...p,
+        other,
+        subjects: shared.size,
+        mine: selected.filter((s) => shared.has(comparisonKey(s))),
+      };
+    })
+    .sort((a, b) => b.subjects - a.subjects);
+}
+export type Baseline = Record<string, string>;
+export function updates(before: Baseline, now: Baseline) {
+  const keys = Object.keys(now);
+  return {
+    added: keys.filter((k) => !Object.hasOwn(before, k)),
+    changed: keys.filter(
+      (k) => Object.hasOwn(before, k) && before[k] !== now[k],
+    ),
+    missing: Object.keys(before).filter((k) => !Object.hasOwn(now, k)),
+  };
+}
+
+// Breadth is measured by distinct subjects, not by the number of routes
+// containing a narrator. Separate explicit restrictions from simple word hits.
+export function terminology(rows: Statement[]) {
+  const source = rows.filter(attributed);
+  const phrases = new Set([...vocabulary, ...themes.flatMap((t) => t.terms)]);
+  return [...phrases]
+    .flatMap((term) => {
+      const hits = source.filter((r) => contains(r.body, term));
+      if (!hits.length) return [];
+      const subjects = new Set(
+        hits
+          .filter((s) => s.subject != null)
+          .map((s) => JSON.stringify([s.kind, s.subject])),
+      );
+      const qualified = hits.filter(
+        (s) => s.teacher != null || markers.some((m) => contains(s.body, m)),
+      );
+      return [
+        {
+          term,
+          hits,
+          subjects: subjects.size,
+          qualified,
+          locations: new Set(hits.map((r) => r.location).filter(Boolean)).size,
+        },
+      ];
+    })
+    .sort((a, b) => b.subjects - a.subjects || b.hits.length - a.hits.length);
+}

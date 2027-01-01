@@ -264,3 +264,24 @@ export async function criticRecords() {
  left join works w on w.id=lo.work_id left join editions e on e.id=lo.edition_id
  order by c.id`;
 }
+
+// One context per Hadith and madar, not one copy of a quotation per route.
+// Narrator and hearing statements remain indirect even when the chain matches.
+export async function criticContexts() {
+ return sql`
+  with chain as (
+   select distinct r.hadith_id,r.cluster_id,l.narrator_id,b.narrator_id as teacher
+   from routes r join route_links l on l.route_id=r.id and l.location_id is null
+   left join route_links b on b.route_id=r.id and b.location_id is null and b.position=l.position+1
+   where l.narrator_id is not null
+  ), links as (
+   select c.id as statement_id,d.hadith_id,d.cluster_id
+   from critic_statements c join chain d on d.narrator_id=c.target_id
+   where c.target_type='راو' and (c.scope_teacher_id is null or c.scope_teacher_id=d.teacher)
+   union
+   select c.id,d.hadith_id,d.cluster_id from critic_statements c
+   join pair_facts f on f.id=c.target_id join chain d on d.narrator_id=f.student_id and d.teacher=f.teacher_id
+   where c.target_type='صلة'
+  )
+  select statement_id,hadith_id,cluster_id from links order by statement_id,hadith_id,cluster_id`;
+}
