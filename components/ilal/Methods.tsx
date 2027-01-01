@@ -20,7 +20,7 @@ import { download, type useBook } from "./Panels";
 import { revise } from "./research";
 
 type Book = ReturnType<typeof useBook>;
-function transcript(s: Statement) {
+export function transcript(s: Statement) {
   return [
     byline(s),
     subject(s),
@@ -33,7 +33,7 @@ function transcript(s: Statement) {
     .filter(Boolean)
     .join("\n");
 }
-function QuoteCard({ s }: { s: Statement }) {
+export function QuoteCard({ s }: { s: Statement }) {
   const url =
     s.kind === "راو" && s.subject
       ? "/narrator/" + s.subject
@@ -238,14 +238,22 @@ function Review({ rows, book }: { rows: Statement[]; book: Book }) {
     </div>
   );
 }
-export function Methods({ rows, book }: { rows: Statement[]; book?: Book }) {
+export function Methods({
+  rows,
+  book,
+  initial = "",
+}: {
+  rows: Statement[];
+  book?: Book;
+  initial?: string;
+}) {
   const [local, narrow] = useState(!!book);
   const pool = useMemo(
     () => (local && book ? rows.filter((s) => related(s, book.study)) : rows),
     [rows, local, book?.study],
   );
   const options = useMemo(() => directory(pool), [pool]);
-  const [primary, pick] = useState(""),
+  const [primary, pick] = useState(initial),
     [second, compare] = useState(""),
     [query, search] = useState(""),
     [kind, type] = useState(""),
@@ -620,7 +628,18 @@ export default function StudyMethods({ book }: { book: Book }) {
     >
       <summary>تحليل مناهج النقاد واستقراء أحكامهم</summary>
       {rows ? (
-        <Methods rows={rows} book={book} />
+        <>
+          <a className="link" href={"/critics?hadith=" + book.study.hadith}>
+            الموسوعة التراكمية لهذا الحديث ←
+          </a>
+          <Methods
+            rows={rows}
+            book={book}
+            initial={
+              new URLSearchParams(window.location.search).get("critic") || ""
+            }
+          />
+        </>
       ) : (
         <small role="status">
           {status}

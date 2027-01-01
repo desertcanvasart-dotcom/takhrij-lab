@@ -534,3 +534,20 @@
 .ilal28 .sim42 :is(th,td) { border-bottom: 1px solid var(--line); padding: .32rem; text-align: center; }
 .ilal28 .sim42 th:first-child { text-align: right; }
 .ilal28 .sim42 thead { background: var(--accent-bg); color: var(--accent); }
+
+.ilal28 .ec43 { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; line-height: 1.85; }
+.ilal28 .ec-head, .ilal28 .ec-watch { background: var(--accent-bg); padding: 1rem; border-radius: 12px; }
+.ilal28 .ec-head h2 { font-size: 1.5rem; color: var(--accent); }
+.ilal28 .ec-stats,.ilal28 .ec-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; margin-block: .8rem; }
+.ilal28 .ec-stats div { background: white; border-radius: 10px; padding: .7rem; font-size: .9rem; }
+.ilal28 .ec-stats b { display: block; font-size: 1.45rem; color: var(--accent); }
+.ilal28 .ec43 details,.ilal28 .ec-quote { border: 1px solid var(--line); padding: .85rem; border-radius: 12px; margin-top: .4rem; }
+.ilal28 .ec-scroll { max-height: 13rem; overflow: auto; }
+.ilal28 .ec43 article { border-inline-start: 3px solid var(--rose); padding-inline-start: .8rem; margin-block: .7rem; }
+.ilal28 .ec43 .nass { font-size: 1.25rem; margin-block: .5rem; }
+.ilal28 #critic-evidence { scroll-margin-top: 7rem; }
+@media(min-width: 760px){ .ilal28 .ec-stats { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+@media(max-width: 620px){ .ilal28 .ec-columns { grid-template-columns: minmax(0,1fr); } }
+.ilal28 .ec43 table { width: 100%; min-width: 30rem; }
+.ilal28 .ec43 :is(td,th) { text-align: center; padding: .25rem; border-bottom: 1px solid var(--line); }
+.ilal28 .ec43 thead { background: var(--accent-bg); }
