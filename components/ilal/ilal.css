@@ -473,3 +473,29 @@
   background:var(--accent-bg); border-color:var(--accent);
 }
 .ilal28 #solitary summary {color:var(--accent)}
+
+.ilal28 .ai40 {
+  display: grid;
+  gap: .65rem;
+  scroll-margin-top: 8rem;
+  line-height: 1.95;
+}
+.ilal28 .ai40 form, .ilal28 .ai40 aside {
+  padding: 1rem;
+  background: var(--accent-bg, #eaf3f1);
+  border-radius: 12px;
+}
+.ilal28 .ai40 .il-row { align-items: end; margin-top: .4rem; }
+.ilal28 .ai40 article > p, .ilal28 .ai40 details {
+  padding: .7rem .25rem;
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 8rem;
+}
+.ilal28 .ai40 aside {
+  margin: .9rem 0;
+  background: #faf6eb;
+  border-inline-start: 3px solid #bb8f42;
+  font-size: .92rem;
+}
+.ilal28 .ai40 aside:empty { display: none; }
+.ilal28 .ai40 blockquote { white-space: pre-wrap; margin-block: .65rem; }
