@@ -41,6 +41,7 @@ export type Context = {
     text: string;
     source?: string;
     timing?: boolean;
+    period?: string;
     meeting?: string;
     contemporary?: string;
     heard?: string;
@@ -94,6 +95,7 @@ export function researchData(
         teacher: Number(x.narrator_id),
         source: join(x.source),
         timing: true,
+        period: join(x.timing),
         place: join(x.heard_place),
         year: join(x.heard_year),
         disputed: join(x.disputed),

@@ -14,6 +14,7 @@ import Solitary from "./Solitary";
 import Support from "./Support";
 import StudyMethods from "./Methods";
 import Audit from "./Audit";
+import Simulator from "./Simulator";
 import Assistant from "./Assistant";
 import Impact from "./Impact";
 import History from "./History";
@@ -193,6 +194,7 @@ export default function Ilal({ study: base, context }: Pick) {
     <section className="ilal28" dir="rtl">
       <Assistant key={study.id} book={book} />
       <Audit key={"audit-"+study.id} book={book} context={context} />
+      <Simulator key={"sim-"+study.id} book={book} context={context} />
       <Impact book={book} />
       <Dashboard
         context={context}
