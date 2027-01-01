@@ -19,3 +19,16 @@ export async function setUsable(form: FormData) {
   revalidatePath(`/madar/${madar}`);
   return true;
 }
+
+/** الباحث يختار اللفظ المعتمد للحديث: يظهر في رأس صفحة الحديث والمدار وبطاقة الصفحة الرئيسة */
+export async function setLeadMatn(form: FormData) {
+  const hadith = Number(form.get("hadith"));
+  const location = Number(form.get("location"));
+  const madar = Number(form.get("madar"));
+  const clear = form.get("clear") === "1";
+  if (!Number.isSafeInteger(hadith) || (!clear && !Number.isSafeInteger(location))) return;
+  await sql`update takhrij.hadiths set leading_matn_location = ${clear ? null : location} where id = ${hadith}`;
+  revalidatePath(`/madar/${madar}`);
+  revalidatePath(`/hadith/${hadith}`);
+  revalidatePath("/");
+}

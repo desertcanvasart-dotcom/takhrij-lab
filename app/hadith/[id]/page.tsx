@@ -22,9 +22,8 @@ export default async function HadithPage({
   }));
   return (
     <>
-    <div className="ws-simple"><HadithSimple hadith={{ id: hadith.id, title: hadith.title }} madars={items} lead={hadith.lead ?? null} /></div>
-    <div className="ws-advanced">
-    <Hub
+    {!space && <HadithSimple hadith={{ id: hadith.id, title: hadith.title }} madars={items} lead={hadith.lead ?? null} />}
+    {space && <Hub
       study={{ id: hadith.id, title: hadith.title }}
       area={space}
       start={tool}
@@ -37,8 +36,7 @@ export default async function HadithPage({
         with_text: m.with_text,
         verdict: m.verdict,
       }))}
-    />
-    </div>
+    />}
     </>
   );
 }

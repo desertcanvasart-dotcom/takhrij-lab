@@ -11,9 +11,8 @@ export default async function Home({
   const [rows, counts] = await Promise.all([getHadiths(), getLibraryCounts()]);
   return (
     <>
-    <div className="ws-simple"><HomeSimple counts={counts} items={rows.map((h) => ({ id: h.id, title: h.title, madars: h.madars, routes: h.routes, with_text: h.with_text, critics: h.critics ?? 0, lead: h.lead ?? null }))} /></div>
-    <div className="ws-advanced">
-    <Hub
+    {!space && <HomeSimple counts={counts} items={rows.map((h) => ({ id: h.id, title: h.title, madars: h.madars, routes: h.routes, with_text: h.with_text, critics: h.critics ?? 0, lead: h.lead ?? null }))} />}
+    {space && <Hub
       area={space} start={tool}
       items={rows.map((h) => ({
         id: h.id,
@@ -22,8 +21,7 @@ export default async function Home({
         routes: h.routes,
         with_text: h.with_text,
       }))}
-    />
-    </div>
+    />}
     </>
   );
 }

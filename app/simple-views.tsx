@@ -1,8 +1,9 @@
 // واجهة «بسيط» للصفحة الرئيسة وصفحة الحديث: مدخل هادئ، والحديث نفسه في الصدر
 import Link from "next/link";
 import Resume from "./resume";
+import { spaces } from "./spaces";
 
-type Lead = { matn: string; work: string; no: string | null; author: string | null } | null;
+type Lead = { matn: string; work: string; no: string | null; author: string | null; chosen?: boolean } | null;
 const clean = (m: string) => m.replace(/^\s*(?:قال|قالت|أنه|أن)\s*[:：]?\s*/, "").replace(/^[\s«"“]+|[\s»"”]+$/g, "");
 const src = (l: NonNullable<Lead>) => [l.work, l.no].filter(Boolean).join(" ");
 
@@ -44,6 +45,8 @@ export function HomeSimple({ items, counts }: {
         </div>
       </section>
 
+      <AdvancedTools />
+
       <nav className="home-more" aria-label="أقسام أخرى">
         <Link href="/rawi">دليل الرواة</Link>
         <Link href="/library">المكتبة</Link>
@@ -69,7 +72,7 @@ export function HadithSimple({ hadith, madars, lead }: {
         <span className="ov-report"><Link href={`/hadith/${hadith.id}/report`}>التقرير العلمي</Link></span></p>
       {lead && (
         <section className="ov-hadith" aria-label="لفظ الحديث">
-          <div className="ov-label">من ألفاظه · {src(lead)}</div>
+          <div className="ov-label">{lead.chosen ? "اللفظ الذي اعتمده الباحث" : "من ألفاظه"} · {src(lead)}</div>
           <p className="ov-text">«{clean(lead.matn)}»</p>
         </section>
       )}
@@ -90,6 +93,26 @@ export function HadithSimple({ hadith, madars, lead }: {
           ))}
         </div>
       </section>
+      <AdvancedTools hadith={hadith.id} />
     </div>
+  );
+}
+
+/** في الوضع المتقدم: مداخل المساحات السبع والأدوات المتقدمة، تحت التصميم نفسه */
+export function AdvancedTools({ hadith }: { hadith?: number }) {
+  const base = hadith ? `/hadith/${hadith}` : "/";
+  const extra: [string, string][] = hadith
+    ? [[`/hadith/${hadith}/audit`, "تدقيق الحديث"], [`/hadith/${hadith}/report`, "إعداد التقرير العلمي"], ["/assistant", "المساعد البحثي"], ["/critics", "موسوعة النقاد"], ["/patterns", "الأنماط"]]
+    : [["/assistant", "المساعد البحثي"], ["/critics", "موسوعة النقاد"], ["/patterns", "الأنماط"], ["/settings", "المسائل الخلافية"], ["/library", "المكتبة"]];
+  return (
+    <section className="ws-advanced adv-tools" aria-label="الأدوات المتقدمة">
+      <h2 className="ov-h2">الأدوات المتقدمة <small>اختر مساحة ثم أداة، ثم الحديث أو المدار</small></h2>
+      <div className="adv-spaces">
+        {spaces.slice(1).map((sp) => (
+          <Link key={sp.id} href={`${base}?space=${sp.id}`}><b>{sp.label}</b><span>{sp.tools.map(([, n]) => n).slice(0, 4).join(" · ")}</span></Link>
+        ))}
+      </div>
+      <div className="adv-links">{extra.map(([u, l]) => <Link key={u} href={u}>{l} ←</Link>)}</div>
+    </section>
   );
 }

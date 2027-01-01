@@ -18,20 +18,20 @@ export async function getHadiths() {
       (select count(*) from clusters c where c.hadith_id = h.id)::int as madars,
       (select count(distinct r.id) from routes r join route_sources rs on rs.route_id = r.id
          join witnesses w on w.location_id = rs.location_id where r.hadith_id = h.id)::int as with_text,
-      (select jsonb_build_object('matn', w.matn_text, 'work', wk.title, 'no', lo.hadith_no, 'author', wk.author)
+      (select jsonb_build_object('matn', w.matn_text, 'work', wk.title, 'no', lo.hadith_no, 'author', wk.author, 'chosen', lo.id = h.leading_matn_location)
          from routes r join route_sources rs on rs.route_id = r.id join locations lo on lo.id = rs.location_id
          join works wk on wk.id = lo.work_id join witnesses w on w.location_id = lo.id
-         where r.hadith_id = h.id and coalesce(w.matn_text, '') <> '' and r.status = 'مرفوع'
+         where r.hadith_id = h.id and coalesce(w.matn_text, '') <> '' and (r.status = 'مرفوع' or lo.id = h.leading_matn_location)
          order by (lo.id = h.leading_matn_location) desc, coalesce((to_jsonb(wk)->>'sort_group')::int, 2), wk.author_death nulls last, lo.id limit 1) as lead,
       (select count(*) from critic_statements cs where (cs.target_type = 'مخرج' and cs.target_id in (select id from clusters where hadith_id = h.id)))::int as critics
     from hadiths h order by h.id`;
 }
 
 export async function getHadith(id: number) {
-  const [h] = await sql`select h.*, (select jsonb_build_object('matn', w.matn_text, 'work', wk.title, 'no', lo.hadith_no, 'author', wk.author)
+  const [h] = await sql`select h.*, (select jsonb_build_object('matn', w.matn_text, 'work', wk.title, 'no', lo.hadith_no, 'author', wk.author, 'chosen', lo.id = h.leading_matn_location)
          from routes r join route_sources rs on rs.route_id = r.id join locations lo on lo.id = rs.location_id
          join works wk on wk.id = lo.work_id join witnesses w on w.location_id = lo.id
-         where r.hadith_id = h.id and coalesce(w.matn_text, '') <> '' and r.status = 'مرفوع'
+         where r.hadith_id = h.id and coalesce(w.matn_text, '') <> '' and (r.status = 'مرفوع' or lo.id = h.leading_matn_location)
          order by (lo.id = h.leading_matn_location) desc, coalesce((to_jsonb(wk)->>'sort_group')::int, 2), wk.author_death nulls last, lo.id limit 1) as lead from hadiths h where h.id = ${id}`;
   if (!h) return null;
   const madars = await sql`
@@ -49,7 +49,7 @@ export async function getHadith(id: number) {
 /** كل ما يلزم صفحة المدار */
 export async function getMadar(cid: number) {
   const [cluster] = await sql`select c.*, (to_jsonb(c)->>'parent_id')::int as parent_id, (to_jsonb(c)->>'madar_narrator_id')::int as madar_narrator_id,
-    h.title as hadith_title from clusters c join hadiths h on h.id = c.hadith_id where c.id = ${cid}`;
+    h.title as hadith_title, h.leading_matn_location from clusters c join hadiths h on h.id = c.hadith_id where c.id = ${cid}`;
   if (!cluster) return null;
   // المدار وما تحته من مدارات فرعية (parent_id يُقرأ عبر to_jsonb فلا يفشل الاستعلام قبل ترحيل 009)
   const tree = await sql`select id, label, slug, (to_jsonb(c)->>'parent_id')::int as parent_id,

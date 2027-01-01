@@ -12,6 +12,7 @@ import Compare from "./compare";
 import {readings} from "@/lib/diff";
 import { SubMadars, NarratorAlerts, chainsOf } from "./analysis";
 import Usability from "./Usability";
+import { setLeadMatn } from "./actions";
 import Studio,{Pane,ReportLink} from "../../Studio";
 import Matrix, { type MRow, type Cell } from "./matrix";
 import Filters, { type FRoute } from "./filters";
@@ -157,7 +158,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       const chain = links.filter((l) => l.route_id === r.id && l.location_id === s.location_id).sort((a, b) => a.position - b.position);
       const top = chain.filter((l) => !l.display_name.includes("النبي")).slice(-1)[0];
       const named = !!top && !/رجل|بعض/.test((top.mention_text || "") + " " + top.display_name);
-      return [{ slug: r.slug as string, matn: (s.witness as { matn: string }).matn, chain, named,
+      return [{ slug: r.slug as string, matn: (s.witness as { matn: string }).matn, chain, named, chosen: s.location_id === cluster.leading_matn_location,
         label: [s.work, s.hadith_no].filter(Boolean).join(" ") || String(s.author ?? "") }];
     });
     // أشيعها طريقًا: مجموع تكرار رواته في طرق المدار، فلا يتصدّر طريقٌ شاذ المخرج
@@ -165,7 +166,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
       const r = routes.find((x) => x.slug === slug)!;
       return (byRoute.get(r.id) || []).reduce((t, l) => t + (narCount.get(l.narrator_id)?.n ?? 0), 0);
     };
-    const ranked = [...cands].sort((a, b) => Number(b.named) - Number(a.named) || common(b.slug) - common(a.slug));
+    const ranked = [...cands].sort((a, b) => Number(b.chosen) - Number(a.chosen) || Number(b.named) - Number(a.named) || common(b.slug) - common(a.slug));
     return ranked[0] ?? null;
   })();
 
@@ -225,7 +226,7 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
 
         {lead && (
           <section className="ov-hadith" aria-label="نص الحديث">
-            <div className="ov-label">رواية من الطرق · {lead.label}</div>
+            <div className="ov-label">{lead.chosen ? "اللفظ الذي اعتمده الباحث" : "رواية من الطرق"} · {lead.label}</div>
             <p className="ov-text">
               {lead.chain.length > 0 ? <Chain links={lead.chain} briefs={briefs} /> : null}
               {lead.matn && <span className="ov-matn"> «{lead.matn.replace(/^[\s«"“]+|[\s»"”]+$/g, "")}»</span>}
@@ -506,6 +507,15 @@ export default async function MadarPage({ params }: { params: Promise<{ id: stri
                           <summary className="text-xs link cursor-pointer inline-flex items-center gap-1"><ScrollText size={13} />النص كما في المصدر</summary>
                           <p className="nass whitespace-pre-wrap mt-1">{w.raw}</p>
                         </details>
+                      )}
+                      {w?.matn && (
+                        <form action={setLeadMatn} className="mt-1">
+                          <input type="hidden" name="hadith" value={cluster.hadith_id} /><input type="hidden" name="madar" value={cluster.id} />
+                          <input type="hidden" name="location" value={s.location_id} />
+                          {s.location_id === cluster.leading_matn_location
+                            ? <><span className="text-xs text-[var(--accent)] font-semibold">✓ اللفظ المعتمد للحديث</span> <button name="clear" value="1" className="text-xs link">إلغاء</button></>
+                            : <button className="text-xs link">اعتمده لفظًا للحديث</button>}
+                        </form>
                       )}
                       {s.image_ref && <a href={s.image_ref} target="_blank" className="text-xs link">الموضع</a>}
                     </div>

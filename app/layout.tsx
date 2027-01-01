@@ -25,7 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span className="icon-box" style={{ width: 42, height: 42, borderRadius: 12 }}><BookOpenText style={{ width: 22, height: 22 }} /></span>
               <span>
                 <span className="block text-2xl font-bold text-[var(--accent)] leading-tight">مختبر التخريج</span>
-                <span className="site-sub block text-xs text-[var(--muted)]">جمع الطرق ودراسة الأسانيد — الأداة تعرض والحكم للباحث</span>
+                <span className="site-sub block text-xs text-[var(--muted)] mt-1.5">جمع الطرق ودراسة الأسانيد — الأداة تعرض والحكم للباحث</span>
               </span>
             </Link>
             <UniversalSearch/><div className="ws-utils ms-auto"><Link href="/search">بحث</Link><Link href="/library">المكتبة</Link><Link href="/patterns">الأنماط</Link></div><ModeToggle /><span className="beta-tag">تجريبية</span>
