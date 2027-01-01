@@ -13,6 +13,7 @@ import {
 import Solitary from "./Solitary";
 import Support from "./Support";
 import StudyMethods from "./Methods";
+import Assistant from "./Assistant";
 import Impact from "./Impact";
 import History from "./History";
 import { Notebook, Connections, Critics, useBook } from "./Panels";
@@ -189,6 +190,7 @@ export default function Ilal({ study: base, context }: Pick) {
   const pairKey = pair.map((r) => r.id).join("/") + "-" + study.evidence.length;
   return (
     <section className="ilal28" dir="rtl">
+      <Assistant key={study.id} book={book} />
       <Impact book={book} />
       <Dashboard
         context={context}
